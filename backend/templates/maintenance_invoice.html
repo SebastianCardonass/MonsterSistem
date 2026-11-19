@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Factura de reparación #{{ order.id }}</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef0f3; font-family: Arial, Helvetica, sans-serif; color: #16171b; }
+    .sheet { width: 210mm; min-height: 297mm; margin: 16px auto; background: #fff; padding: 18mm 16mm; box-shadow: 0 12px 32px rgba(0,0,0,.16); }
+    .head { display: flex; justify-content: space-between; gap: 24px; border-bottom: 3px solid #16171b; padding-bottom: 14px; }
+    .brand { font-size: 28px; font-weight: 800; letter-spacing: .16em; }
+    .muted { color: #6b7280; font-size: 12px; }
+    h1 { font-size: 18px; margin: 22px 0 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; }
+    .box { border: 1px solid #d7dae0; border-radius: 8px; padding: 12px 14px; }
+    .box b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #6b7280; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 13px; }
+    th { background: #f3f4f6; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+    .right { text-align: right; }
+    .total { margin-top: 18px; display: flex; justify-content: flex-end; gap: 24px; align-items: baseline; }
+    .total strong { font-size: 24px; }
+    .foot { margin-top: 40px; display: flex; justify-content: space-between; gap: 24px; font-size: 11px; color: #6b7280; }
+    .sign { margin-top: 54px; border-top: 1px solid #9ca3af; width: 62mm; padding-top: 6px; text-align: center; font-size: 11px; }
+    .actions { width: 210mm; margin: 0 auto 12px; display: flex; justify-content: flex-end; }
+    .actions button { border: 0; border-radius: 8px; padding: 10px 18px; font-weight: 700; cursor: pointer; background: #b31222; color: #fff; }
+    @media print {
+      body { background: #fff; }
+      .sheet { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 12mm; }
+      .actions { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions"><button onclick="window.print()">Imprimir factura</button></div>
+  <main class="sheet">
+    <header class="head">
+      <div>
+        <div class="brand">MONSTER</div>
+        <div class="muted">{{ store.name if store else 'Tienda' }}</div>
+        {% if store and store.address %}<div class="muted">{{ store.address }}</div>{% endif %}
+        {% if store and store.phone %}<div class="muted">Tel. {{ store.phone }}</div>{% endif %}
+      </div>
+      <div class="right">
+        <div class="muted">FACTURA DE REPARACIÓN</div>
+        <div style="font-size:20px;font-weight:800">#{{ order.id }}</div>
+        <div class="muted">{{ order.sent_at[:10] if order.sent_at else '' }}</div>
+      </div>
+    </header>
+
+    <h1>Datos del cliente y del equipo</h1>
+    <section class="grid">
+      <div class="box">
+        <b>Cliente</b>
+        {{ order.customer_name or (order.device.brand ~ ' ' ~ order.device.model if order.device else 'Cliente interno') }}
+        {% if order.customer_phone %}<div class="muted">Tel. {{ order.customer_phone }}</div>{% endif %}
+        {% if order.customer_document %}<div class="muted">Doc. {{ order.customer_document }}</div>{% endif %}
+      </div>
+      <div class="box">
+        <b>Equipo</b>
+        {% if order.device %}
+          {{ order.device.brand }} {{ order.device.model }}
+          <div class="muted">Identificador {{ order.device.imei }}</div>
+          {% if order.device.serial_number %}<div class="muted">Serial {{ order.device.serial_number }}</div>{% endif %}
+        {% else %}
+          {{ order.external_brand }} {{ order.external_model }}
+          {% if order.external_color %}<div class="muted">Color {{ order.external_color }}</div>{% endif %}
+          <div class="muted">{{ order.serial_kind|capitalize }} {{ order.external_serial }}</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <h1>Detalle del servicio</h1>
+    <table>
+      <thead>
+        <tr><th>Reparación</th><th>Técnico</th><th>Ingreso</th><th>Entrega</th><th class="right">Valor</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{{ order.repair_type_name }}</td>
+          <td>{{ order.technician_name }}</td>
+          <td>{{ order.sent_at[:10] if order.sent_at else '' }}</td>
+          <td>{{ order.returned_at[:10] if order.returned_at else 'Pendiente' }}</td>
+          <td class="right">{{ total|cop }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="total">
+      <span class="muted">Total a pagar</span>
+      <strong>{{ total|cop }}</strong>
+    </div>
+
+    {% if order.notes %}<p class="muted"><b>Notas:</b> {{ order.notes }}</p>{% endif %}
+    {% if order.warranty_intake %}<p class="muted">Equipo recibido en garantía previa al sistema.</p>{% endif %}
+
+    <div class="foot">
+      <div>
+        <div>Estado: {{ order.status }}</div>
+        <div>Método de pago: {{ order.payment_method or 'No registrado' }}</div>
+      </div>
+      <div class="sign">Firma del cliente</div>
+    </div>
+  </main>
+</body>
+</html>

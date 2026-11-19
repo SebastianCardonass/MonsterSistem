@@ -1,0 +1,164 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <meta name="description" content="Sin conexi�n � MONSTER POS">
+  <title>Sin conexi�n � MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <style>
+    @font-face {
+      font-family: "Monster Brand";
+      src: url("/fonts/poppins-800-latin.woff2") format("woff2");
+      font-weight: 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      --bg: #0a0a0b;
+      --panel: #131315;
+      --line: rgba(255, 255, 255, 0.1);
+      --ink: #f4f4ef;
+      --muted: rgba(255, 255, 255, 0.55);
+      --yellow: #f5e400;
+      --red: #e11d2e;
+      --font-brand: "Monster Brand", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(700px 420px at 15% 0%, rgba(245, 228, 0, 0.07), transparent 62%),
+        var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .offline-card {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      padding: 30px 26px 26px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+      text-align: center;
+      overflow: hidden;
+    }
+    .offline-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 2px;
+      background: var(--yellow);
+    }
+    .offline-wordmark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-brand);
+      font-weight: 800;
+      font-size: 34px;
+      line-height: 1;
+      letter-spacing: -0.035em;
+      color: transparent;
+      -webkit-text-stroke: 1.8px var(--yellow);
+    }
+    .offline-wordmark .wm-phone {
+      display: inline-flex;
+      width: 0.5em;
+      height: 0.82em;
+      margin: 0 0.015em;
+      transform: translateY(-0.02em);
+    }
+    .offline-wordmark .wm-phone svg {
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: var(--yellow);
+      stroke-width: 1.55;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .offline-kicker {
+      display: block;
+      margin: 16px 0 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+    }
+    h1 { margin: 0 0 8px; font-size: 23px; letter-spacing: -0.02em; }
+    p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .offline-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 24px;
+    }
+    .offline-actions a,
+    .offline-actions button {
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 650;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+    .offline-actions a:hover,
+    .offline-actions button:hover {
+      border-color: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .offline-actions .primary {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+    .offline-actions .primary:hover {
+      background: #b31222;
+      border-color: #b31222;
+    }
+    .offline-hint {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <main class="offline-card">
+    <span class="offline-wordmark" aria-label="Monster" translate="no">M<span class="wm-phone" aria-hidden="true"><svg viewBox="0 0 14 24"><rect x="1.5" y="1.2" width="11" height="21.6" rx="2.6"/><path d="M5.4 4.5h3.2" opacity=".45"/><path d="M5.2 19.4h3.6"/></svg></span>NSTER</span>
+    <span class="offline-kicker">Sin conexi�n</span>
+    <h1>No hay red en este momento</h1>
+    <p>Revisa la conexi�n del puesto y vuelve a intentarlo. La sesi�n sigue activa.</p>
+    <div class="offline-actions">
+      <button class="primary" id="btn-offline-retry" type="button">Reintentar</button>
+      <a href="/home">Ir al inicio</a>
+    </div>
+    <p class="offline-hint">Ventas, caja e inventario necesitan conexi�n para mantenerse al d�a.</p>
+  </main>
+  <script src="/js/offline.js" defer></script>
+</body>
+</html>
+

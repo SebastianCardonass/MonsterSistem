@@ -1,0 +1,44 @@
+# Entornos virtuales (nunca versionar)
+.venv/
+venv/
+env/
+
+# Secretos
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Este proyecto NO usa SQLite. Si aparecen estos archivos, son basura.
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs / temporales
+*.log
+tmp/
+temp/
+instance/
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Exportaciones locales de reportes
+exports/
+
+/backups/
+/monster_update.tar.gz
+/scratch/
+/.obsidian/

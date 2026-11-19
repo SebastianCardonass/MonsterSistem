@@ -1,0 +1,310 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <title>Proveedores · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+  <style>
+    .supplier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .supplier-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color .15s ease, transform .15s ease;
+    }
+    .supplier-card:hover {
+      border-color: var(--line-strong, rgba(255,255,255,0.2));
+    }
+    .supplier-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .supplier-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .supplier-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--brand, #38bdf8);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .supplier-titles strong {
+      display: block;
+      font-size: 15.5px;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .supplier-titles span {
+      display: block;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .supplier-debt-box {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .supplier-debt-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      font-weight: 600;
+    }
+    .supplier-debt-val {
+      font-size: 17px;
+      font-weight: 800;
+      font-family: var(--font-mono, monospace);
+    }
+    .supplier-debt-val.has-debt {
+      color: #f87171;
+    }
+    .supplier-debt-val.clean {
+      color: #34d399;
+    }
+    .supplier-details-row {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .supplier-details-row a {
+      color: var(--brand, #38bdf8);
+      text-decoration: none;
+    }
+    .supplier-card-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Inventario & Compras</span>
+          <h1>Proveedores</h1>
+          <p>Administra tu directorio de proveedores, datos de contacto, condiciones y consulta las deudas asociadas.</p>
+        </div>
+        <div class="page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <button class="btn btn-ghost" id="btn-suppliers-refresh" type="button">Actualizar</button>
+          <button class="btn btn-primary" id="btn-open-supplier-form" type="button">+ Nuevo proveedor</button>
+        </div>
+      </section>
+
+      <!-- Resumen Estadístico -->
+      <section class="grid grid-3 mt-3">
+        <article class="stat-card">
+          <span class="stat-label">Total proveedores</span>
+          <strong class="stat-value" id="stat-suppliers-total">—</strong>
+          <span class="stat-hint">Proveedores guardados</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Con saldo pendiente</span>
+          <strong class="stat-value text-danger" id="stat-suppliers-owing">—</strong>
+          <span class="stat-hint">Proveedores a los que se les debe</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Saldo total por pagar</span>
+          <strong class="stat-value" id="stat-suppliers-balance">$ 0</strong>
+          <span class="stat-hint">Total adeudado en general</span>
+        </article>
+      </section>
+
+      <!-- Formulario para Registrar / Editar Proveedor -->
+      <section class="card mt-3" id="supplier-form-card" style="border: 1px solid var(--brand, #38bdf8);" hidden>
+        <div class="card-header">
+          <div>
+            <h2 id="supplier-form-title">Nuevo Proveedor</h2>
+            <p>Ingresa los datos completos del proveedor para guardarlo en el sistema.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-cancel-supplier-top" type="button">Cancelar</button>
+        </div>
+
+        <form id="supplier-form" class="purchase-form" onsubmit="return false;">
+          <input type="hidden" id="sup-id">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="sup-doc-type">Tipo de documento <span class="text-danger">*</span></label>
+              <select id="sup-doc-type">
+                <option value="NIT" selected>NIT (Número de Identificación Tributaria)</option>
+                <option value="CC">Cédula de Ciudadanía (CC)</option>
+                <option value="CE">Cédula de Extranjería (CE)</option>
+                <option value="PAS">Pasaporte (PAS)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="sup-doc-num">Número de documento / NIT <span class="text-danger">*</span></label>
+              <input type="text" id="sup-doc-num" placeholder="Ej. 901234567 o 1098765432" required>
+            </div>
+            <div class="form-group span-2">
+              <label for="sup-name">Nombre o Razón Social <span class="text-danger">*</span></label>
+              <input type="text" id="sup-name" maxlength="150" placeholder="Ej. Mayorista Tech SAS o Carlos Gómez" required>
+            </div>
+            <div class="form-group">
+              <label for="sup-phone">Teléfono / Celular / WhatsApp</label>
+              <input type="tel" id="sup-phone" maxlength="30" placeholder="Ej. 3001234567">
+            </div>
+            <div class="form-group">
+              <label for="sup-email">Correo electrónico</label>
+              <input type="email" id="sup-email" maxlength="150" placeholder="contacto@proveedor.com">
+            </div>
+            <div class="form-group span-2">
+              <label for="sup-address">Dirección</label>
+              <input type="text" id="sup-address" maxlength="200" placeholder="Ej. Cra 15 # 85-30, Local 102">
+            </div>
+            <div class="form-group span-2">
+              <label for="sup-notes">Notas / Condiciones de crédito</label>
+              <input type="text" id="sup-notes" maxlength="2000" placeholder="Observaciones, días de pago acordados, persona de contacto...">
+            </div>
+          </div>
+          <div class="row-between mt-3">
+            <button class="btn btn-ghost" id="btn-cancel-supplier" type="button">Cancelar</button>
+            <button class="btn btn-primary" id="btn-save-supplier" type="button">Guardar proveedor</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Directorio de Proveedores -->
+      <article class="card mt-3">
+        <div class="card-header">
+          <div>
+            <h2>Directorio de Proveedores</h2>
+            <p>Listado de proveedores registrados y su saldo actual adeudado.</p>
+          </div>
+          <span class="badge" id="suppliers-count">—</span>
+        </div>
+
+        <div class="filter-bar">
+          <div class="form-group span-2">
+            <label for="supplier-search">Buscar proveedor</label>
+            <input type="search" id="supplier-search" placeholder="Buscar por nombre, razón social, NIT, cédula, teléfono…">
+          </div>
+        </div>
+
+        <div id="suppliers-list" class="mt-3">
+          <div class="empty-state"><strong>Cargando proveedores…</strong></div>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261105a" defer></script>
+  <script src="/js/suppliers.js?v=20261105b" defer></script>
+  <script src="/js/pwa.js?v=20261105a" defer></script>
+</body>
+</html>
+
+

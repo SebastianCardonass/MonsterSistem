@@ -1,0 +1,79 @@
+{
+  "version": 3,
+  "updated_at": "2026-11-01",
+  "default": "50x30",
+  "sizes": [
+    {
+      "code": "50x30",
+      "label": "50 × 30 mm",
+      "width_mm": 50,
+      "height_mm": 30,
+      "columns": 2,
+      "fields": [
+        "brand",
+        "model",
+        "color",
+        "battery",
+        "memory_gb",
+        "imei",
+        "price",
+        "barcode"
+      ]
+    },
+    {
+      "code": "40x30",
+      "label": "40 × 30 mm",
+      "width_mm": 40,
+      "height_mm": 30,
+      "columns": 1,
+      "fields": [
+        "model",
+        "color",
+        "battery",
+        "memory_gb",
+        "imei",
+        "price",
+        "barcode"
+      ]
+    },
+    {
+      "code": "58x40",
+      "label": "58 × 40 mm",
+      "width_mm": 58,
+      "height_mm": 40,
+      "columns": 2,
+      "fields": [
+        "brand",
+        "model",
+        "color",
+        "battery",
+        "memory_gb",
+        "imei",
+        "price",
+        "barcode"
+      ]
+    },
+    {
+      "code": "80x50",
+      "label": "80 × 50 mm",
+      "width_mm": 80,
+      "height_mm": 50,
+      "columns": 2,
+      "fields": [
+        "brand",
+        "model",
+        "color",
+        "battery",
+        "memory_gb",
+        "imei",
+        "price",
+        "barcode"
+      ]
+    }
+  ],
+  "barcode": {
+    "symbology": "CODE128",
+    "include_text": true,
+    "quiet_zone_mm": 2
+  }
+}

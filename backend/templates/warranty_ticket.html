@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ticket de garantía {{ claim.claim_number }} · {{ store.name }}</title>
+  <style>
+    :root {
+      --ink: #111;
+      --muted: #555;
+      --line: #bbb;
+      --danger: #b31222;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: #eceef1;
+      color: var(--ink);
+      font-family: "Cascadia Mono", "SFMono-Regular", Consolas, "Courier New", monospace;
+      font-size: 11px;
+      line-height: 1.32;
+    }
+    .screen-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 auto 14px;
+    }
+    .screen-actions button,
+    .screen-actions .action-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid #c9ccd1;
+      border-radius: 9px;
+      background: #fff;
+      color: #111;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .screen-actions button.primary {
+      background: #e11d2e;
+      border-color: #e11d2e;
+      color: #fff;
+    }
+    .width-switch {
+      display: inline-flex;
+      padding: 3px;
+      border: 1px solid #c9ccd1;
+      border-radius: 9px;
+      background: #fff;
+      gap: 3px;
+    }
+    .width-switch button {
+      min-height: 32px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      font-size: 12px;
+    }
+    .width-switch button.is-active {
+      background: #15161a;
+      color: #fff;
+    }
+
+    .ticket {
+      width: {{ ticket_width_mm }}mm;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 4mm 3mm;
+      background: #fff;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+    }
+    {% if ticket_width_mm <= 58 %}
+    .ticket { font-size: 9.4px; padding: 3mm 2mm; }
+    {% endif %}
+
+    .center { text-align: center; }
+    .wordmark {
+      font-size: 1.9em;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      line-height: 1.05;
+    }
+    .wordmark span {
+      margin-left: 3px;
+      font-size: 0.52em;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: var(--muted);
+    }
+    .store-name {
+      margin-top: 3px;
+      font-size: 1.02em;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .store-meta { margin-top: 1px; color: var(--muted); font-size: 0.92em; }
+
+    .rule {
+      margin: 6px 0;
+      border: 0;
+      border-top: 1px dashed var(--line);
+    }
+    .rule.heavy {
+      margin: 7px 0;
+      border-top: 2px solid var(--ink);
+    }
+
+    .doc { margin: 1px 0; }
+    .doc-title {
+      margin: 0;
+      font-size: 0.98em;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .doc-number {
+      margin-top: 2px;
+      font-size: 1.32em;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .meta-row span:first-child { color: var(--muted); }
+    .meta-row span:last-child { text-align: right; }
+    .meta-row.sub span { font-size: 0.94em; }
+
+    .section-label {
+      margin: 2px 0 2px;
+      font-size: 0.8em;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .block strong { display: block; font-size: 1.02em; }
+    .block div { color: var(--muted); font-size: 0.94em; overflow-wrap: anywhere; }
+    .fault { overflow-wrap: anywhere; }
+
+    .totals { margin-top: 2px; }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .total-row span:first-child { color: var(--muted); }
+    .total-row.grand {
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 2px solid var(--ink);
+      font-size: 1.18em;
+      font-weight: 800;
+    }
+    .total-row.grand span:first-child { color: var(--ink); }
+
+    .status {
+      margin: 7px 0;
+      padding: 5px 6px;
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      font-size: 1.02em;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .status small {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.82em;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .status.ok {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    .warranty {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 0.9em;
+      text-align: justify;
+    }
+    .terms {
+      margin-top: 6px;
+      font-size: 0.88em;
+      color: var(--muted);
+    }
+    .terms ol { margin: 2px 0 0; padding-left: 16px; }
+    .terms li { margin-top: 1px; }
+
+    .sign {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+    }
+    .sign div {
+      flex: 1;
+      border-top: 1px solid var(--ink);
+      padding-top: 2px;
+      font-size: 0.84em;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .footer { margin-top: 2px; }
+    .footer strong {
+      display: block;
+      font-size: 1.02em;
+      letter-spacing: 0.04em;
+    }
+    .footer span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.88em;
+    }
+
+    @page {
+      size: {{ ticket_width_mm }}mm auto;
+      margin: 0;
+    }
+    @media print {
+      body {
+        padding: 0;
+        background: #fff;
+        font-size: {% if ticket_width_mm <= 58 %}9.4px{% else %}11px{% endif %};
+      }
+      .screen-actions { display: none !important; }
+      .ticket {
+        width: 100%;
+        margin: 0;
+        padding: 2mm;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-actions">
+    <button type="button" class="primary" id="btn-print-receipt">Imprimir ticket de garantía</button>
+    <a class="action-link" href="/garantias">Volver a garantías</a>
+    <div class="width-switch" role="group" aria-label="Ancho del ticket">
+      <button type="button" data-ticket-width="58" class="{{ 'is-active' if ticket_width_mm == 58 }}" aria-pressed="{{ 'true' if ticket_width_mm == 58 else 'false' }}">58 mm</button>
+      <button type="button" data-ticket-width="80" class="{{ 'is-active' if ticket_width_mm == 80 }}" aria-pressed="{{ 'true' if ticket_width_mm == 80 else 'false' }}">80 mm</button>
+    </div>
+    <button type="button" id="btn-close-receipt">Cerrar</button>
+  </div>
+
+  <article class="ticket">
+    <header class="center">
+      <div class="wordmark">MONSTER<span>POS</span></div>
+      <div class="store-name">{{ store.name }}</div>
+      {% if store.address %}<div class="store-meta">{{ store.address }}</div>{% endif %}
+      {% if store.phone %}<div class="store-meta">Tel. {{ store.phone }}</div>{% endif %}
+      {% if store.email %}<div class="store-meta">{{ store.email }}</div>{% endif %}
+      <div class="store-meta">Código tienda: {{ store.code }}</div>
+    </header>
+
+    <hr class="rule heavy">
+
+    <div class="center doc">
+      <h2 class="doc-title">Ticket de recibo en garantía</h2>
+      <div class="doc-number">{{ claim.claim_number }}</div>
+    </div>
+
+    {% if claim.status == 'anulado' %}
+    <div class="status">
+      Reclamo anulado
+      <small>{{ (claim.notes or 'Sin motivo registrado.')|replace('[Anulado] ', '') }}</small>
+    </div>
+    {% elif claim.status == 'cambiado' %}
+    <div class="status ok">
+      Equipo cambiado
+      <small>Se entregó un equipo del inventario por garantía.</small>
+    </div>
+    {% elif claim.status == 'entregado' %}
+    <div class="status ok">
+      Reclamo cerrado
+      <small>El equipo ya fue entregado al cliente.</small>
+    </div>
+    {% endif %}
+
+    <hr class="rule">
+
+    <div class="meta">
+      <div class="meta-row"><span>Recibido</span><span>{{ received_local.strftime('%d/%m/%Y %H:%M') }}</span></div>
+      <div class="meta-row"><span>Reclamo</span><span>#{{ '%06d'|format(claim.id) }}</span></div>
+      <div class="meta-row"><span>Estado</span><span>{{ claim.status|replace('_', ' ')|title }}</span></div>
+      <div class="meta-row"><span>Recibió</span><span>{{ claim.created_by_name or '—' }}</span></div>
+      <div class="meta-row"><span>Tienda</span><span>{{ store.code }}</span></div>
+    </div>
+
+    <hr class="rule">
+
+    <div class="section-label">Cliente</div>
+    <div class="block">
+      <strong>{{ claim.customer_name }}</strong>
+      {% if claim.person %}
+      <div>{{ claim.person.document_type }} {{ claim.person.document_number }}</div>
+      {% if claim.person.phone %}<div>Tel. {{ claim.person.phone }}</div>{% endif %}
+      {% endif %}
+    </div>
+
+    <hr class="rule">
+
+    <div class="section-label">Equipo recibido</div>
+    <div class="block">
+      <strong>{{ claim.device.title if claim.device else 'Equipo no disponible' }}</strong>
+      {% if claim.device %}
+      <div>{{ claim.device_serial_label or 'IMEI' }} {{ claim.device.imei }}</div>
+      {% if claim.device.color %}<div>Color {{ claim.device.color }}{% if claim.device.memory_gb %} · {{ claim.device.memory_gb }} GB{% endif %}</div>{% endif %}
+      {% endif %}
+    </div>
+    {% if claim.repair_type_name %}
+    <div class="meta-row" style="margin-top: 3px;"><span>Reparación requerida:</span><strong>{{ claim.repair_type_name }}</strong></div>
+    {% endif %}
+    <div class="fault" style="margin-top: 2px;">Falla: {{ claim.reported_fault }}</div>
+
+    <hr class="rule">
+
+    <div class="section-label">Cobertura</div>
+    <div class="meta">
+      {% if claim.sale_receipt_number %}
+      <div class="meta-row"><span>Compra</span><span>{{ claim.sale_receipt_number }}</span></div>
+      {% elif claim.is_pre_system %}
+      <div class="meta-row"><span>Origen</span><span>Venta previa al sistema</span></div>
+      {% endif %}
+      <div class="meta-row"><span>Días de garantía</span><span>{{ claim.warranty_days }}</span></div>
+      <div class="meta-row"><span>Cubre hasta</span><span>{{ expires_display or '—' }}</span></div>
+    </div>
+
+    {% if claim.replacement %}
+    <hr class="rule">
+    <div class="section-label">Equipo entregado en cambio</div>
+    <div class="block">
+      <strong>{{ claim.replacement.title }}</strong>
+      <div>{{ claim.replacement.imei }}</div>
+    </div>
+    <div class="totals">
+      {% if claim.credit_value is not none %}
+      <div class="total-row"><span>Valor recibido (costo)</span><span>{{ claim.credit_value|cop }}</span></div>
+      {% endif %}
+      {% if claim.exchange_value is not none %}
+      <div class="total-row"><span>Valor entregado (costo)</span><span>{{ claim.exchange_value|cop }}</span></div>
+      {% endif %}
+      <div class="total-row grand"><span>Diferencia pagada</span><span>{{ claim.difference|cop }}</span></div>
+      {% if claim.payment_method %}
+      <div class="total-row"><span>Forma de pago</span><span>{{ claim.payment_method|payment_label }}</span></div>
+      {% for method, amount in claim.payment_breakdown.items() %}
+      <div class="total-row"><span>{{ method|payment_label }}</span><span>{{ amount|cop }}</span></div>
+      {% endfor %}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if claim.notes %}
+    <hr class="rule">
+    <div class="section-label">Observaciones</div>
+    <div class="fault">{{ claim.notes }}</div>
+    {% endif %}
+
+    {% if warranty_text %}
+    <div class="warranty">{{ warranty_text }}</div>
+    {% endif %}
+
+    <div class="terms">
+      Presente este ticket y un documento de identidad para retirar el equipo.
+      <ol>
+        <li>Conserve este ticket: es su única constancia del reclamo.</li>
+        <li>La garantía cubre defectos de fábrica, no daños por líquidos, golpes o mal uso.</li>
+        <li>Sin este comprobante no se entrega el equipo reparado ni se hace válido el cambio.</li>
+      </ol>
+    </div>
+
+    <div class="sign">
+      <div>Firma del cliente</div>
+      <div>Firma del vendedor</div>
+    </div>
+
+    <hr class="rule heavy">
+    <footer class="center footer">
+      <strong>MONSTER · Servicio al cliente</strong>
+      <span>Guarda este ticket: es tu única constancia del reclamo {{ claim.claim_number }}.</span>
+    </footer>
+  </article>
+
+  <script src="/js/receipt.js" defer></script>
+</body>
+</html>

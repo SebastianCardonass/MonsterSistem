@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "updated_at": "2026-10-26",
+  "items": [
+    {
+      "code": "pantalla",
+      "name": "Cambio de pantalla",
+      "default_hours": 24,
+      "description": "Reemplazo de módulo de pantalla",
+      "is_active": true
+    },
+    {
+      "code": "bateria",
+      "name": "Cambio de batería",
+      "default_hours": 4,
+      "description": "Reemplazo de batería original o compatible",
+      "is_active": true
+    },
+    {
+      "code": "pin_carga",
+      "name": "Cambio de pin de carga",
+      "default_hours": 8,
+      "description": "Reparación o reemplazo del puerto de carga",
+      "is_active": true
+    },
+    {
+      "code": "camara",
+      "name": "Cambio de cámara",
+      "default_hours": 6,
+      "description": "Cámara frontal o trasera",
+      "is_active": true
+    },
+    {
+      "code": "altavoz",
+      "name": "Cambio de altavoz",
+      "default_hours": 4,
+      "description": "Altavoz principal o auricular",
+      "is_active": true
+    },
+    {
+      "code": "boton_power",
+      "name": "Cambio de botón de encendido",
+      "default_hours": 5,
+      "description": "Reparación del botón de power",
+      "is_active": true
+    },
+    {
+      "code": "humedad",
+      "name": "Limpieza por humedad",
+      "default_hours": 48,
+      "description": "Limpieza ultrasónica y revisión de placa",
+      "is_active": true
+    },
+    {
+      "code": "software",
+      "name": "Actualización de software",
+      "default_hours": 2,
+      "description": "Flasheo y actualización de sistema",
+      "is_active": true
+    },
+    {
+      "code": "tapa_trasera",
+      "name": "Cambio de tapa trasera",
+      "default_hours": 6,
+      "description": "Reemplazo de tapa trasera",
+      "is_active": true
+    }
+  ]
+}

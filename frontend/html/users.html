@@ -1,0 +1,167 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <title>Usuarios · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Equipo</span>
+          <h1>Usuarios y roles</h1>
+          <p id="users-page-help">Gestiona el acceso al sistema según el rol y la tienda.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-ghost" id="btn-refresh-users" type="button">Actualizar</button>
+          <button class="btn btn-primary" id="btn-new-user" type="button">Nuevo usuario</button>
+        </div>
+      </section>
+
+      <div class="notice mb-3" id="users-role-notice">
+        <span id="users-role-notice-text"><strong>Permisos:</strong> el superadministrador ve todas las tiendas; el administrador solo gestiona vendedores de su tienda; el vendedor no accede a esta pantalla.</span>
+      </div>
+
+      <article class="card">
+        <div class="filter-bar">
+          <div class="form-group" id="filter-store-wrap">
+            <label for="filter-store">Tienda</label>
+            <select id="filter-store">
+              <option value="">Todas las tiendas</option>
+            </select>
+          </div>
+          <div class="form-group" id="filter-role-wrap">
+            <label for="filter-role">Rol</label>
+            <select id="filter-role">
+              <option value="">Todos los roles</option>
+              <option value="superadministrador">Superadministrador</option>
+              <option value="administrador">Administrador</option>
+              <option value="vendedor">Vendedor</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="filter-search">Buscar</label>
+            <input type="search" id="filter-search" placeholder="Nombre o correo" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="filter-active">Estado</label>
+            <select id="filter-active">
+              <option value="active">Activos</option>
+              <option value="all">Todos</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-between mb-2">
+          <p class="muted small" id="users-count">—</p>
+          <p class="muted xs">Los correos son únicos. Las contraseñas se guardan con bcrypt.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table id="users-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Tienda</th>
+                <th>Teléfono</th>
+                <th>Estado</th>
+                <th>Último acceso</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody">
+              <tr><td colspan="8" class="empty-state">Cargando usuarios…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/users.js?v=20261104g" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

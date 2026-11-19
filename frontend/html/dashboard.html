@@ -1,0 +1,280 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Dashboard de MONSTER">
+  <title>Dashboard · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Fase 5 · Analítica</span>
+          <h1>Dashboard</h1>
+          <p>Ventas, inventario, operación y caja en una sola vista. <span id="dashboard-scope" class="muted">Cargando…</span></p>
+        </div>
+        <div class="page-actions pos-page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <label class="store-picker" data-admin-only>
+            <span>Tendencia</span>
+            <select id="dashboard-days" aria-label="Días de tendencia">
+              <option value="7">7 días</option>
+              <option value="14">14 días</option>
+              <option value="30">30 días</option>
+            </select>
+          </label>
+          <button class="btn btn-ghost" id="btn-dashboard-refresh" type="button">Actualizar</button>
+        </div>
+      </section>
+
+      <div class="grid grid-4 kpi-grid">
+        <article class="stat-card">
+          <span class="stat-label">Ventas de hoy</span>
+          <strong class="stat-value" id="kpi-today-total">—</strong>
+          <span class="stat-hint" id="kpi-today-count">—</span>
+        </article>
+        <article class="stat-card" data-admin-only>
+          <span class="stat-label">Ventas del mes</span>
+          <strong class="stat-value" id="kpi-month-total">—</strong>
+          <span class="stat-hint" id="kpi-month-count">—</span>
+        </article>
+        <article class="stat-card" data-admin-only>
+          <span class="stat-label">Ticket promedio</span>
+          <strong class="stat-value" id="kpi-ticket">—</strong>
+          <span class="stat-hint">Promedio del mes</span>
+        </article>
+        <article class="stat-card" data-admin-only>
+          <span class="stat-label">Efectivo del mes</span>
+          <strong class="stat-value" id="kpi-month-cash">—</strong>
+          <span class="stat-hint" id="kpi-cancelled">—</span>
+        </article>
+        <article class="stat-card" data-admin-only>
+          <span class="stat-label">Utilidad estimada</span>
+          <strong class="stat-value" id="kpi-profit">—</strong>
+          <span class="stat-hint" id="kpi-cost">—</span>
+        </article>
+      </div>
+
+      <div class="grid grid-2 mt-3" data-admin-only>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Tendencia de ventas</h2>
+              <p>Total vendido por día</p>
+            </div>
+            <span class="badge" id="trend-total">—</span>
+          </div>
+          <div class="chart-bars" id="trend-chart" aria-label="Gráfico de ventas por día"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Medios de pago</h2>
+              <p>Participación del mes actual</p>
+            </div>
+          </div>
+          <div class="bar-list" id="payment-list">
+            <p class="empty-state">Cargando…</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="grid grid-3 mt-3" data-admin-only>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Inventario</h2>
+              <p>Existencias del alcance</p>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="/inventario">Ver</a>
+          </div>
+          <dl class="kv">
+            <dt>Equipos en stock</dt>
+            <dd id="inv-devices">—</dd>
+            <dt>Equipos en servicio</dt>
+            <dd id="inv-service">—</dd>
+            <dt>Equipos prestados</dt>
+            <dd id="inv-loaned">—</dd>
+            <dt>Unidades de productos</dt>
+            <dd id="inv-products">—</dd>
+            <dt>Bajo mínimo</dt>
+            <dd id="inv-low">—</dd>
+            <dt data-admin-only>Costo del inventario</dt>
+            <dd data-admin-only id="inv-cost">—</dd>
+            <dt data-admin-only>Valor de venta</dt>
+            <dd data-admin-only id="inv-value">—</dd>
+          </dl>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Operación</h2>
+              <p>Servicio técnico y préstamos</p>
+            </div>
+          </div>
+          <dl class="kv">
+            <dt>Mantenimientos activos</dt>
+            <dd id="op-maintenance">—</dd>
+            <dt>Mantenimientos vencidos</dt>
+            <dd id="op-maintenance-overdue">—</dd>
+            <dt>Préstamos activos</dt>
+            <dd id="op-loans">—</dd>
+            <dt>Préstamos vencidos</dt>
+            <dd id="op-loans-overdue">—</dd>
+            <dt>Alertas pendientes</dt>
+            <dd id="op-alerts">—</dd>
+          </dl>
+        </article>
+
+        <article class="card" data-permission="cash">
+          <div class="card-header">
+            <div>
+              <h2>Caja de hoy</h2>
+              <p id="cash-store-label">Estado de la caja</p>
+            </div>
+            <span class="badge" id="cash-status">—</span>
+          </div>
+          <dl class="kv">
+            <dt>Apertura</dt>
+            <dd id="cash-opening">—</dd>
+            <dt>Efectivo esperado</dt>
+            <dd id="cash-expected">—</dd>
+            <dt>Diferencia</dt>
+            <dd id="cash-difference">—</dd>
+          </dl>
+          <a class="btn btn-dark mt-2" href="/caja">Ir a caja</a>
+        </article>
+      </div>
+
+      <div class="grid grid-2 mt-3">
+        <article class="card" data-admin-only>
+          <div class="card-header">
+            <div>
+              <h2>Top productos</h2>
+              <p>Más vendidos del mes</p>
+            </div>
+          </div>
+          <div class="data-list" id="top-products">
+            <p class="empty-state">Cargando…</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Ventas recientes</h2>
+              <p>Últimos comprobantes</p>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="/ventas/historial">Historial</a>
+          </div>
+          <div class="data-list" id="recent-sales">
+            <p class="empty-state">Cargando…</p>
+          </div>
+        </article>
+      </div>
+
+      <article class="card mt-3" data-admin-only>
+        <div class="card-header">
+          <div>
+            <h2>Productos bajo mínimo</h2>
+            <p>Reposición sugerida</p>
+          </div>
+          <span class="badge" id="low-stock-count">—</span>
+        </div>
+        <div class="data-list" id="low-stock-list">
+          <p class="empty-state">Cargando…</p>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/dashboard.js?v=20261105i" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

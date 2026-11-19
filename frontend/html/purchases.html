@@ -1,0 +1,235 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <title>Compras usados · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Fase 2</span>
+          <h1>Compras de usados</h1>
+          <p>Registra equipos recibidos de terceros, genera su IMEI y prepara etiquetas.</p>
+        </div>
+        <div class="page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <button class="btn btn-ghost" id="btn-purchases-refresh" type="button">Actualizar</button>
+          <button class="btn btn-primary" id="btn-new-purchase" type="button">Nueva compra</button>
+        </div>
+      </section>
+
+      <div class="grid grid-3">
+        <article class="stat-card">
+          <span class="stat-label">Compras</span>
+          <strong class="stat-value" id="stat-used-count">—</strong>
+          <span class="stat-hint">Según los filtros</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Equipos recibidos</span>
+          <strong class="stat-value" id="stat-used-devices">—</strong>
+          <span class="stat-hint">Serializados por IMEI</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Total pagado</span>
+          <strong class="stat-value" id="stat-used-total">—</strong>
+          <span class="stat-hint">En las compras listadas</span>
+        </article>
+      </div>
+
+      <section class="card mt-3" id="purchase-panel" hidden>
+        <div class="card-header">
+          <div>
+            <h2>Registrar compra de usados</h2>
+            <p>Los equipos entran al inventario de la tienda seleccionada.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-cancel-purchase-top" type="button">Cancelar</button>
+        </div>
+
+        <div class="purchase-form">
+          <div class="form-section">
+            <h3>1. Persona que vende</h3>
+            <div class="form-grid">
+              <div class="form-group span-2">
+                <label for="person-search">Buscar por nombre, cédula o teléfono</label>
+                <input type="search" id="person-search" placeholder="Ej. Juan Pérez o 1010101010" autocomplete="off">
+                <div class="result-list" id="person-results"></div>
+              </div>
+              <div class="form-group span-2">
+                <div id="selected-person" class="selected-person">
+                  <span class="muted small">Ninguna persona seleccionada.</span>
+                </div>
+              </div>
+              <div class="form-group span-2">
+                <button class="btn btn-ghost" id="btn-new-person" type="button">Registrar persona nueva</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="row-between">
+              <h3>2. Equipos recibidos</h3>
+              <button class="btn btn-ghost btn-sm" id="btn-add-item" type="button">Agregar equipo</button>
+            </div>
+            <div id="purchase-items" class="purchase-items"></div>
+            <p class="form-hint mt-1">Teléfonos: IMEI de 15 dígitos con validación Luhn. Tablets y relojes: puedes dejarlo vacío y se genera un código (TAB-000001 / REL-000001). Si el equipo ya existió, se reutilizan sus datos y se reactiva.</p>
+          </div>
+
+          <div class="form-section">
+            <h3>3. Pago y notas</h3>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="purchase-payment">Método de pago</label>
+                <select id="purchase-payment">
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="tarjeta">Tarjeta</option>
+                  <option value="mixto">Mixto</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="purchase-notes">Notas</label>
+                <input type="text" id="purchase-notes" maxlength="2000" placeholder="Observaciones generales">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="purchase-footer">
+          <div>
+            <span class="stat-label">Total de la compra</span>
+            <strong class="purchase-total" id="purchase-total">$ 0</strong>
+            <span class="stat-hint" id="purchase-debt-hint" hidden>Deuda pendiente: <strong id="purchase-debt-total">$ 0</strong></span>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-ghost" id="btn-cancel-purchase" type="button">Cancelar</button>
+            <button class="btn btn-primary" id="btn-save-purchase" type="button">Guardar compra</button>
+          </div>
+        </div>
+      </section>
+
+      <article class="card mt-3">
+        <div class="card-header">
+          <div>
+            <h2>Historial de compras</h2>
+            <p>Cada compra crea los equipos y deja trazabilidad del ingreso.</p>
+          </div>
+          <span class="badge" id="purchases-count">—</span>
+        </div>
+        <div class="filter-bar">
+          <div class="form-group">
+            <label for="purchase-search">Buscar</label>
+            <input type="search" id="purchase-search" placeholder="Persona, documento o IMEI">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Persona</th>
+                <th class="text-right">Equipos</th>
+                <th class="text-right">Total</th>
+                <th>Pago</th>
+                <th>Tienda</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="purchases-tbody">
+              <tr><td colspan="7" class="empty-state">Cargando compras…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/device-catalog.js?v=20261105i" defer></script>
+  <script src="/js/purchases.js?v=20261104g" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

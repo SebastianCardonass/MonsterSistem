@@ -1,0 +1,149 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="MONSTER POS - Administraci�n de tiendas de celulares">
+  <title>Iniciar sesi�n � MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/loginplantilla.css?v=20261104g">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body class="login-body">
+  <main class="login-page">
+    <header class="login-topbar">
+      <div class="brand login-brand" aria-label="Monster">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </div>
+      <span class="login-topbar-divider" aria-hidden="true"></span>
+      <span class="login-topbar-tag">Acceso al sistema</span>
+      <div class="login-topbar-meta">
+        <span class="login-chip"><span class="login-chip-dot" aria-hidden="true"></span>COP � America/Bogota</span>
+        <span class="login-chip login-chip-quiet">v0.6 � Fase 6</span>
+      </div>
+    </header>
+
+    <div class="login-shell">
+      <section class="login-brand-panel" aria-label="Presentaci�n de MONSTER">
+        <div class="login-brand-top">
+          <span class="login-wordmark" aria-label="Monster" translate="no">M<span class="wm-phone" aria-hidden="true"><svg viewBox="0 0 14 24"><rect x="1.5" y="1.2" width="11" height="21.6" rx="2.6"/><path d="M5.4 4.5h3.2" opacity=".45"/><path d="M5.2 19.4h3.6"/></svg></span>NSTER</span>
+          <span class="login-brand-sub">Sistema de gesti�n � Punto de venta</span>
+        </div>
+
+        <div class="login-brand-copy">
+          <span class="login-kicker">Colombia � COP � Multi-tienda</span>
+          <h1>El control de tu negocio,<br><span>en la palma de la mano.</span></h1>
+          <p>Inventario por IMEI, ventas, compras de usados, servicio t�cnico, pr�stamos y caja. Todo en un solo lugar, para web y iPhone.</p>
+          <ul class="login-features">
+            <li>
+              <span class="feat-num">01</span>
+              <span class="feat-body"><strong>Inventario por IMEI</strong><span>Historial completo de cada equipo</span></span>
+            </li>
+            <li>
+              <span class="feat-num">02</span>
+              <span class="feat-body"><strong>Ventas y comprobantes</strong><span>Tickets t�rmicos y etiquetas Code128</span></span>
+            </li>
+            <li>
+              <span class="feat-num">03</span>
+              <span class="feat-body"><strong>Servicio t�cnico</strong><span>Mantenimientos, t�cnicos y pr�stamos</span></span>
+            </li>
+            <li>
+              <span class="feat-num">04</span>
+              <span class="feat-body"><strong>Caja y reportes</strong><span>Cierres y exportes por tienda</span></span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="login-brand-foot">
+          <span class="login-store-stamp">Monster Centro</span>
+          <span class="login-store-stamp">Monster Norte</span>
+          <span class="login-brand-version">v0.6 � Fase 6</span>
+        </div>
+      </section>
+
+      <section class="login-panel">
+        <div class="login-card">
+          <div class="login-card-head">
+            <span class="login-eyebrow">Acceso</span>
+            <span class="login-card-stamp">Personal autorizado</span>
+          </div>
+
+          <div class="login-heading">
+            <h2>Iniciar sesi�n</h2>
+            <p>Ingresa con el correo y la contrase�a asignados por tu administrador.</p>
+          </div>
+
+          <form id="login-form" class="login-form" novalidate>
+            <div class="form-group">
+              <label for="login-email">Correo electr�nico <span class="required">*</span></label>
+              <input
+                type="email"
+                id="login-email"
+                name="email"
+                placeholder="tu-correo@dominio.com"
+                autocomplete="username"
+                inputmode="email"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="login-password">Contrase�a <span class="required">*</span></label>
+              <div class="login-password">
+                <input
+                  type="password"
+                  id="login-password"
+                  name="password"
+                  placeholder="��������"
+                  autocomplete="current-password"
+                  required
+                >
+                <button type="button" class="login-password-toggle" id="btn-toggle-password" aria-label="Mostrar contrase�a">VER</button>
+              </div>
+            </div>
+
+            <div class="login-error" id="login-error" role="alert" hidden></div>
+
+            <button type="submit" class="btn btn-primary btn-block login-submit" id="btn-login">
+              Entrar al sistema
+            </button>
+            <p class="login-hint">Presiona <kbd>Enter</kbd> para entrar</p>
+          </form>
+
+          <dl class="login-meta">
+            <div class="login-meta-row">
+              <dt>Documento</dt>
+              <dd>Comprobante interno � no constituye factura electr�nica DIAN</dd>
+            </div>
+            <div class="login-meta-row">
+              <dt>Entorno</dt>
+              <dd>America/Bogota � Moneda COP</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/app.js?v=20261105b" defer></script>
+  <script src="/js/login.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

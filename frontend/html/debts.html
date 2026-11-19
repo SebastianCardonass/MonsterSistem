@@ -1,0 +1,633 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <title>Deudas y Proveedores · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+  <style>
+    .supplier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .supplier-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color .15s ease, transform .15s ease;
+    }
+    .supplier-card:hover {
+      border-color: var(--line-strong, rgba(255,255,255,0.2));
+    }
+    .supplier-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .supplier-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .supplier-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--brand, #38bdf8);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .supplier-titles strong {
+      display: block;
+      font-size: 15px;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .supplier-titles span {
+      display: block;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .supplier-debt-box {
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .supplier-debt-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      font-weight: 600;
+    }
+    .supplier-debt-val {
+      font-size: 17px;
+      font-weight: 800;
+      font-family: var(--font-mono, monospace);
+    }
+    .supplier-debt-val.has-debt {
+      color: #f87171;
+    }
+    .supplier-debt-val.clean {
+      color: #34d399;
+    }
+    .supplier-details-row {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .supplier-details-row a {
+      color: var(--brand, #38bdf8);
+      text-decoration: none;
+    }
+    .supplier-card-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .supplier-breakdown-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .supplier-breakdown-table th,
+    .supplier-breakdown-table td {
+      padding: 10px 12px;
+      font-size: 13.5px;
+    }
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .filter-pill button {
+      background: transparent;
+      border: 0;
+      color: inherit;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Administración</span>
+          <h1>Deudas y Proveedores</h1>
+          <p>Controla cuánto debes en total y a cada proveedor, gestiona proveedores y registra abonos individuales.</p>
+        </div>
+        <div class="page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <button class="btn btn-ghost" id="btn-debts-refresh" type="button">Actualizar</button>
+          <button class="btn btn-primary" id="btn-new-debt" type="button">Nueva deuda</button>
+        </div>
+      </section>
+
+      <!-- Pestañas Principales: Deudas | Proveedores | Cuadre Pendientes -->
+      <div class="tabs mt-3" role="tablist" aria-label="Secciones de deudas">
+        <button class="tab is-active" type="button" role="tab" aria-selected="true" data-main-tab="debts" id="tab-btn-debts">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:-2px; margin-right:6px"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h3"/></svg>
+          Deudas
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-main-tab="suppliers" id="tab-btn-suppliers">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:-2px; margin-right:6px"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg>
+          Proveedores
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-main-tab="closings" id="tab-btn-closings">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:-2px; margin-right:6px"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          Cuadre Pendientes
+        </button>
+      </div>
+
+      <!-- ============================================================= -->
+      <!-- PESTAÑA 1: DEUDAS                                              -->
+      <!-- ============================================================= -->
+      <section id="tab-panel-debts" class="tab-panel">
+        <!-- Hero: Cuánto debo en total -->
+        <section class="debt-hero mt-3" aria-label="Resumen de deudas">
+          <div class="debt-hero-main">
+            <span class="eyebrow">Total que debo en total</span>
+            <strong id="debt-total-balance">$ 0</strong>
+            <p id="debt-total-hint">Cargando deudas…</p>
+          </div>
+          <div class="debt-hero-grid">
+            <div class="debt-hero-stat">
+              <span>Deudas activas</span>
+              <strong id="debt-active-count">—</strong>
+            </div>
+            <div class="debt-hero-stat">
+              <span>Total abonado</span>
+              <strong id="debt-total-paid">—</strong>
+            </div>
+            <div class="debt-hero-stat">
+              <span>Vencidas</span>
+              <strong id="debt-overdue-count">—</strong>
+            </div>
+            <div class="debt-hero-stat">
+              <span>Pagadas</span>
+              <strong id="debt-paid-count">—</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Cuánto le debo a cada proveedor (Desglose por proveedor) -->
+        <article class="card mt-3" id="supplier-breakdown-card">
+          <div class="card-header">
+            <div>
+              <h2>¿Cuánto le debo a cada proveedor?</h2>
+              <p>Desglose de saldos pendientes y abonos con cada uno de tus proveedores.</p>
+            </div>
+            <span class="badge" id="supplier-breakdown-count">—</span>
+          </div>
+          <div class="table-wrap is-cards" id="supplier-breakdown-wrap">
+            <div id="supplier-breakdown-list">
+              <div class="empty-state"><strong>Cargando resumen por proveedor…</strong></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Formulario: Registrar nueva deuda -->
+        <section class="card mt-3" id="debt-panel" hidden>
+          <div class="card-header">
+            <div>
+              <h2>Registrar deuda</h2>
+              <p>Relaciona la deuda con un proveedor y con un objeto de inventario.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btn-cancel-debt-top" type="button">Cancelar</button>
+          </div>
+
+          <div class="purchase-form">
+            <div class="form-section">
+              <h3>1. Objeto de la deuda</h3>
+              <div class="tabs debt-target-tabs" id="debt-target-tabs" role="tablist" aria-label="Tipo de objeto">
+                <button class="tab is-active" type="button" data-target="device" role="tab" aria-selected="true">Dispositivo</button>
+                <button class="tab" type="button" data-target="product" role="tab" aria-selected="false">Producto</button>
+                <button class="tab" type="button" data-target="other" role="tab" aria-selected="false">Otro objeto</button>
+              </div>
+              <div class="form-grid mt-2">
+                <div class="form-group span-2" data-target-panel="device">
+                  <label for="debt-device">Dispositivo en inventario</label>
+                  <select id="debt-device"><option value="">Cargando dispositivos…</option></select>
+                </div>
+                <div class="form-group span-2" data-target-panel="product" hidden>
+                  <label for="debt-product">Producto en inventario</label>
+                  <select id="debt-product"><option value="">Cargando productos…</option></select>
+                </div>
+                <div class="form-group span-2" data-target-panel="other" hidden>
+                  <label for="debt-description">Descripción del objeto</label>
+                  <input type="text" id="debt-description" maxlength="200" placeholder="Ej. Nevera usada · serie 123">
+                </div>
+              </div>
+              <p class="form-hint mt-1">Si el objeto ya está en inventario, selecciónalo para que la deuda quede vinculada a su ficha.</p>
+            </div>
+
+            <div class="form-section">
+              <div class="row-between">
+                <h3>2. Proveedor y monto</h3>
+                <button class="btn btn-ghost btn-sm" id="btn-quick-new-supplier" type="button">+ Crear nuevo proveedor</button>
+              </div>
+              <div class="form-grid mt-2">
+                <div class="form-group span-2">
+                  <label for="debt-creditor-person">Proveedor <span class="text-danger">*</span></label>
+                  <select id="debt-creditor-person">
+                    <option value="">Selecciona un proveedor guardado…</option>
+                  </select>
+                </div>
+                <input type="hidden" id="debt-creditor-name">
+                <div class="form-group">
+                  <label for="debt-amount">Monto total de la deuda <span class="text-danger">*</span></label>
+                  <input type="number" id="debt-amount" min="1" step="1" inputmode="numeric" placeholder="0">
+                </div>
+                <div class="form-group">
+                  <label for="debt-due-date">Fecha límite (opcional)</label>
+                  <input type="date" id="debt-due-date">
+                </div>
+                <div class="form-group span-2">
+                  <label for="debt-notes">Notas</label>
+                  <input type="text" id="debt-notes" maxlength="2000" placeholder="Observaciones de la deuda">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="purchase-footer">
+            <div>
+              <span class="stat-label">Deuda registrada</span>
+              <strong class="purchase-total" id="debt-preview">$ 0</strong>
+            </div>
+            <div class="page-actions">
+              <button class="btn btn-ghost" id="btn-cancel-debt" type="button">Cancelar</button>
+              <button class="btn btn-primary" id="btn-save-debt" type="button">Guardar deuda</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Equipos ingresados con deuda pendiente -->
+        <article class="card mt-3">
+          <div class="card-header">
+            <div>
+              <h2>Deuda pendiente por definir</h2>
+              <p>Equipos ingresados con "deuda pendiente": define aquí el costo de compra y el monto de la deuda.</p>
+            </div>
+            <span class="badge" id="pending-count">—</span>
+          </div>
+          <div class="filter-bar">
+            <div class="form-group">
+              <label for="pending-search">Buscar equipo pendiente</label>
+              <input type="search" id="pending-search" placeholder="IMEI, marca, modelo o proveedor">
+            </div>
+            <div class="form-group">
+              <label for="pending-filter-supplier">Proveedor</label>
+              <select id="pending-filter-supplier">
+                <option value="">Todos los proveedores</option>
+              </select>
+            </div>
+          </div>
+          <div id="pending-list" class="debt-list">
+            <div class="empty-state"><strong>Cargando…</strong></div>
+          </div>
+        </article>
+
+        <!-- Listado de deudas por objeto y proveedor -->
+        <article class="card mt-3" id="debts-list-card">
+          <div class="card-header">
+            <div>
+              <h2>Deudas por objeto y proveedor</h2>
+              <p>Cada equipo o producto conserva su propio saldo y su historial de abonos.</p>
+            </div>
+            <span class="badge" id="debts-count">—</span>
+          </div>
+
+          <div id="debt-filter-active-pill" class="filter-pill" hidden>
+            <span id="debt-filter-active-text">Filtrando por proveedor</span>
+            <button type="button" id="btn-clear-supplier-filter" aria-label="Quitar filtro de proveedor">✕</button>
+          </div>
+
+          <div class="filter-bar">
+            <div class="form-group">
+              <label for="debt-search">Buscar</label>
+              <input type="search" id="debt-search" placeholder="Objeto, IMEI, SKU o acreedor">
+            </div>
+            <div class="form-group">
+              <label for="debt-filter-supplier">Proveedor</label>
+              <select id="debt-filter-supplier">
+                <option value="">Todos los proveedores</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="debt-status">Estado</label>
+              <select id="debt-status">
+                <option value="">Todas</option>
+                <option value="pendiente">Pendientes</option>
+                <option value="vencida">Vencidas</option>
+                <option value="pagada">Pagadas</option>
+              </select>
+            </div>
+          </div>
+          <div id="debts-list" class="debt-list">
+            <div class="empty-state"><strong>Cargando deudas…</strong></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================= -->
+      <!-- PESTAÑA 2: PROVEEDORES                                         -->
+      <!-- ============================================================= -->
+      <section id="tab-panel-suppliers" class="tab-panel" hidden>
+        <article class="card mt-3">
+          <div class="card-header">
+            <div>
+              <h2>Directorio de Proveedores</h2>
+              <p>Registra y administra tus proveedores para asociarlos a cada deuda y consultar cuánto se le debe a cada uno.</p>
+            </div>
+            <div class="table-actions">
+              <button class="btn btn-primary" id="btn-open-supplier-form" type="button">+ Nuevo proveedor</button>
+            </div>
+          </div>
+
+          <!-- Formulario: Registrar o Editar Proveedor -->
+          <div class="card mt-2 mb-3" id="supplier-form-card" style="border: 1px solid var(--brand, #38bdf8);" hidden>
+            <div class="card-header">
+              <div>
+                <h3 id="supplier-form-title">Nuevo Proveedor</h3>
+                <p>Ingresa los datos del proveedor para guardarlo en el sistema.</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btn-cancel-supplier-top" type="button">Cancelar</button>
+            </div>
+            <form id="supplier-form" class="purchase-form" onsubmit="return false;">
+              <input type="hidden" id="sup-id">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sup-doc-type">Tipo de documento <span class="text-danger">*</span></label>
+                  <select id="sup-doc-type">
+                    <option value="NIT">NIT</option>
+                    <option value="CC" selected>Cédula de Ciudadanía (CC)</option>
+                    <option value="CE">Cédula de Extranjería (CE)</option>
+                    <option value="PAS">Pasaporte (PAS)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="sup-doc-num">Número de documento / NIT <span class="text-danger">*</span></label>
+                  <input type="text" id="sup-doc-num" placeholder="Ej. 901234567 o 1098765432" required>
+                </div>
+                <div class="form-group span-2">
+                  <label for="sup-name">Nombre o Razón Social <span class="text-danger">*</span></label>
+                  <input type="text" id="sup-name" maxlength="150" placeholder="Ej. Inversiones Alfa SAS o Carlos Gómez" required>
+                </div>
+                <div class="form-group">
+                  <label for="sup-phone">Teléfono / WhatsApp</label>
+                  <input type="tel" id="sup-phone" maxlength="30" placeholder="Ej. 3001234567">
+                </div>
+                <div class="form-group">
+                  <label for="sup-email">Correo electrónico</label>
+                  <input type="email" id="sup-email" maxlength="150" placeholder="proveedor@correo.com">
+                </div>
+                <div class="form-group span-2">
+                  <label for="sup-address">Dirección</label>
+                  <input type="text" id="sup-address" maxlength="200" placeholder="Ej. Cra 15 # 85-30, Local 102">
+                </div>
+                <div class="form-group span-2">
+                  <label for="sup-notes">Notas / Condiciones de pago</label>
+                  <input type="text" id="sup-notes" maxlength="2000" placeholder="Observaciones, días de crédito, contacto...">
+                </div>
+              </div>
+              <div class="row-between mt-3">
+                <button class="btn btn-ghost" id="btn-cancel-supplier" type="button">Cancelar</button>
+                <button class="btn btn-primary" id="btn-save-supplier" type="button">Guardar proveedor</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="filter-bar">
+            <div class="form-group span-2">
+              <label for="supplier-search">Buscar proveedor</label>
+              <input type="search" id="supplier-search" placeholder="Nombre, razón social, NIT, cédula, teléfono…">
+            </div>
+          </div>
+
+          <div id="suppliers-list" class="mt-3">
+            <div class="empty-state"><strong>Cargando proveedores…</strong></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================= -->
+      <!-- PESTAÑA 3: CUADRE PENDIENTES                                   -->
+      <!-- ============================================================= -->
+      <section id="tab-panel-closings" class="tab-panel" hidden>
+        <article class="card mt-3" id="closing-panel">
+          <div class="card-header">
+            <div>
+              <h2>Cuadre Pendientes</h2>
+              <p>Equipos vendidos con deuda sin cuadrar. Se arrastran aquí todos los días hasta que se defina y se pague la deuda; no entran a la caja, al plante ni al reporte de cobrados.</p>
+            </div>
+            <div class="table-actions">
+              <label class="store-picker" for="closing-from">
+                <span>Desde</span>
+                <input type="date" id="closing-from">
+              </label>
+              <label class="store-picker" for="closing-date">
+                <span>Hasta</span>
+                <input type="date" id="closing-date">
+              </label>
+              <button class="btn btn-ghost btn-sm" id="btn-closing-refresh" type="button">Ver el acumulado</button>
+              <button class="btn btn-primary btn-sm" id="btn-closing-save" type="button">Guardar cierre</button>
+            </div>
+          </div>
+
+          <div class="grid grid-4">
+            <article class="stat-card">
+              <span class="stat-label">Ventas con deuda acumuladas</span>
+              <strong class="stat-value" id="closing-total">—</strong>
+              <span class="stat-hint" id="closing-devices-hint">Equipos pendientes de cuadrar</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Abonado al proveedor</span>
+              <strong class="stat-value text-success" id="closing-paid">—</strong>
+              <span class="stat-hint" id="closing-paid-hint">Pagos registrados hasta la fecha</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Saldo sin cuadrar</span>
+              <strong class="stat-value text-danger" id="closing-pending">—</strong>
+              <span class="stat-hint" id="closing-without-hint">Sin deuda definida</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">Estado guardado</span>
+              <strong class="stat-value" id="closing-state">—</strong>
+              <span class="stat-hint" id="closing-by-hint">Aún sin cerrar</span>
+            </article>
+          </div>
+
+          <div class="form-grid mt-3">
+            <div class="form-group">
+              <label for="closing-status">Estado del cierre</label>
+              <select id="closing-status">
+                <option value="cuadrada">Cuadrado</option>
+                <option value="abierta">Abierto</option>
+              </select>
+            </div>
+            <div class="form-group span-2">
+              <label for="closing-notes">Notas del cierre</label>
+              <textarea id="closing-notes" maxlength="1000" placeholder="Deudas que quedan pendientes, promesas de pago…"></textarea>
+            </div>
+          </div>
+
+          <div class="table-wrap mt-3">
+            <table>
+              <thead>
+                <tr>
+                  <th>Equipo</th>
+                  <th>Venta</th>
+                  <th>Cliente</th>
+                  <th>Talonario</th>
+                  <th class="text-right">Pendiente</th>
+                  <th>Deuda</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="closing-tbody">
+                <tr><td colspan="7" class="empty-state"><strong>Cargando…</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrap mt-3" id="closing-history-wrap" hidden>
+            <h3>Cuadres guardados</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tienda</th>
+                  <th class="text-right">Total</th>
+                  <th class="text-right">Abonado</th>
+                  <th class="text-right">Saldo</th>
+                  <th>Estado</th>
+                  <th>Cerró</th>
+                </tr>
+              </thead>
+              <tbody id="closing-history"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/debts.js?v=20261110a" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

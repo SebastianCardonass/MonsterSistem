@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "updated_at": "2026-10-26",
+  "defaults": {
+    "warranty_text": "Garantía de 1 año por defectos de fábrica. No cubre daños por líquidos, golpes o manipulación. Presente este comprobante.",
+    "warranty_days": 365,
+    "ticket_width_mm": 80,
+    "label_size": "50x30",
+    "loan_alert_days": 5,
+    "currency": "COP",
+    "timezone": "America/Bogota",
+    "low_stock_alert": true,
+    "maintenance_alert": true
+  }
+}

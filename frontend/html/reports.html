@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Reportes de MONSTER">
+  <title>Reportes · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Fase 5 · Información</span>
+          <h1>Reportes</h1>
+          <p>Consulta ventas, inventario, compras, mantenimientos, préstamos y caja. Exporta en CSV o Excel.</p>
+        </div>
+        <div class="page-actions pos-page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+        </div>
+      </section>
+
+      <div class="tabs mb-3" role="tablist" aria-label="Secciones de reportes">
+        <button class="tab is-active" type="button" role="tab" id="tab-business-reports" data-report-tab="business" aria-selected="true">Reportes del negocio</button>
+        <button class="tab" type="button" role="tab" id="tab-personal-reports" data-report-tab="personal" aria-selected="false">Gastos del negocio</button>
+      </div>
+
+      <div id="section-business-reports">
+        <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Filtros del reporte</h2>
+            <p>El rango por defecto es el mes actual.</p>
+          </div>
+          <span class="badge" id="report-scope">—</span>
+        </div>
+        <div class="filter-bar report-filters">
+          <div class="form-group">
+            <label for="report-type">Reporte</label>
+            <select id="report-type">
+              <option value="sales">Ventas</option>
+              <option value="inventory">Inventario</option>
+              <option value="purchases">Compras de usados</option>
+              <option value="maintenance">Mantenimientos</option>
+              <option value="loans">Préstamos</option>
+              <option value="cash">Caja</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="report-from">Desde</label>
+            <input type="date" id="report-from">
+          </div>
+          <div class="form-group">
+            <label for="report-to">Hasta</label>
+            <input type="date" id="report-to">
+          </div>
+          <div class="form-group" id="report-group-wrap">
+            <label for="report-group">Agrupar ventas por</label>
+            <select id="report-group">
+              <option value="day">Día</option>
+              <option value="payment">Medio de pago</option>
+              <option value="user">Vendedor</option>
+              <option value="product">Producto</option>
+            </select>
+          </div>
+          <div class="form-group filter-actions">
+            <label>&nbsp;</label>
+            <button class="btn btn-primary" id="btn-report-apply" type="button">Aplicar</button>
+          </div>
+          <div class="form-group filter-actions">
+            <label>&nbsp;</label>
+            <button class="btn btn-ghost" id="btn-report-reset" type="button">Mes actual</button>
+          </div>
+        </div>
+        <div class="page-actions report-export-actions">
+          <button class="btn btn-dark" id="btn-export-csv" type="button">Exportar CSV</button>
+          <button class="btn btn-dark" id="btn-export-xlsx" type="button">Exportar Excel</button>
+        </div>
+      </article>
+
+      <div class="grid grid-4 mt-3" id="report-summary">
+        <article class="stat-card">
+          <span class="stat-label">Cargando</span>
+          <strong class="stat-value">—</strong>
+          <span class="stat-hint">Generando reporte…</span>
+        </article>
+      </div>
+
+      <article class="card mt-3" id="report-breakdown-card" hidden>
+        <div class="card-header">
+          <div>
+            <h2 id="report-breakdown-title">Distribución</h2>
+            <p>Participación sobre el total del reporte.</p>
+          </div>
+        </div>
+        <div class="bar-list" id="report-breakdown"></div>
+      </article>
+
+      <article class="card mt-3">
+        <div class="card-header">
+          <div>
+            <h2 id="report-title">Reporte</h2>
+            <p id="report-subtitle">Selecciona los filtros y aplica.</p>
+          </div>
+          <span class="badge" id="report-rows">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="report-thead">
+              <tr><th>Reporte</th></tr>
+            </thead>
+            <tbody id="report-tbody">
+              <tr><td class="empty-state">Cargando reporte…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+      </div>
+
+      <div id="section-personal-reports" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Filtros de gastos del negocio</h2>
+              <p>Gastos y deudas operativas del negocio totalmente estructurados.</p>
+            </div>
+            <span class="badge" id="personal-report-scope">—</span>
+          </div>
+          <div class="filter-bar report-filters">
+            <div class="form-group">
+              <label for="personal-report-from">Desde</label>
+              <input type="date" id="personal-report-from">
+            </div>
+            <div class="form-group">
+              <label for="personal-report-to">Hasta</label>
+              <input type="date" id="personal-report-to">
+            </div>
+            <div class="form-group">
+              <label for="personal-report-affects">Efecto en plante</label>
+              <select id="personal-report-affects">
+                <option value="">Todos</option>
+                <option value="true">Solo los que restan al plante</option>
+                <option value="false">Solo los que no restan</option>
+              </select>
+            </div>
+            <div class="form-group filter-actions">
+              <label>&nbsp;</label>
+              <button class="btn btn-primary" id="btn-personal-report-apply" type="button">Aplicar</button>
+            </div>
+            <div class="form-group filter-actions">
+              <label>&nbsp;</label>
+              <button class="btn btn-ghost" id="btn-personal-report-reset" type="button">Mes actual</button>
+            </div>
+          </div>
+          <div class="page-actions report-export-actions">
+            <button class="btn btn-dark" id="btn-personal-export-csv" type="button">Exportar CSV</button>
+            <button class="btn btn-dark" id="btn-personal-export-xlsx" type="button">Exportar Excel</button>
+          </div>
+        </article>
+
+        <div class="grid grid-4 mt-3" id="personal-report-summary">
+          <article class="stat-card">
+            <span class="stat-label">Total gastos del negocio</span>
+            <strong class="stat-value text-danger" id="personal-stat-total">—</strong>
+            <span class="stat-hint">Suma total del periodo</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Restan al plante</span>
+            <strong class="stat-value text-danger" id="personal-stat-affects">—</strong>
+            <span class="stat-hint">Deducciones de plante</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">No restan al plante</span>
+            <strong class="stat-value" id="personal-stat-non-affects">—</strong>
+            <span class="stat-hint">Gastos informativos</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Total registros</span>
+            <strong class="stat-value" id="personal-stat-count">—</strong>
+            <span class="stat-hint">Cantidad de gastos</span>
+          </article>
+        </div>
+
+        <article class="card mt-3">
+          <div class="card-header">
+            <div>
+              <h2 id="personal-report-title">Historial de gastos del negocio</h2>
+              <p id="personal-report-subtitle">Desglose detallado del periodo seleccionado.</p>
+            </div>
+            <span class="badge" id="personal-report-rows">—</span>
+          </div>
+          <div class="table-wrap is-cards">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Tienda</th>
+                  <th>Registró</th>
+                  <th>Descripción</th>
+                  <th>Acreedor</th>
+                  <th>Observación</th>
+                  <th>Plante</th>
+                  <th>Efecto</th>
+                  <th class="text-right">Total</th>
+                  <th class="text-right">Abonado</th>
+                  <th class="text-right">Saldo</th>
+                  <th>Estado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="personal-report-tbody">
+                <tr><td colspan="9" class="empty-state">Selecciona los filtros y aplica.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/reports.js?v=20261105d" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

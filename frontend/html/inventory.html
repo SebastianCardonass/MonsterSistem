@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <title>Inventario · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Fase 2</span>
+          <h1>Inventario</h1>
+          <p>Existencias por tienda, equipos serializados por IMEI y trazabilidad de movimientos.</p>
+        </div>
+        <div class="page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <button class="btn btn-ghost" id="btn-inventory-refresh" type="button">Actualizar</button>
+          <button class="btn btn-primary" id="btn-new-device" type="button">Nuevo dispositivo</button>
+        </div>
+      </section>
+
+      <section class="card capital-panel mt-3" id="capital-panel" data-admin-only hidden>
+        <div class="card-header">
+          <div>
+            <h2 id="capital-title">Plante de equipos</h2>
+            <p id="capital-subtitle">Costo de compra en stock, capital adicional del administrador y deducciones.</p>
+          </div>
+          <div class="page-actions">
+            <div class="tabs" role="tablist" aria-label="Tipo de plante">
+              <button class="tab is-active" type="button" role="tab" aria-selected="true" data-capital-type="equipos" id="capital-tab-equipos">Equipos</button>
+              <button class="tab" type="button" role="tab" aria-selected="false" data-capital-type="accesorios" id="capital-tab-accesorios">Accesorios</button>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btn-capital-fix" type="button" data-admin-only>Capital adicional</button>
+            <button class="btn btn-ghost btn-sm" id="btn-capital-income" type="button" data-admin-only>Agregar efectivo</button>
+            <button class="btn btn-ghost btn-sm" id="btn-capital-expense" type="button" data-admin-only>Quitar efectivo</button>
+            <button class="btn btn-ghost btn-sm" id="btn-capital-personal" type="button" data-admin-only>Agregar gasto</button>
+            <button class="btn btn-ghost btn-sm" id="btn-capital-debt" type="button" data-admin-only>Agregar deuda</button>
+          </div>
+        </div>
+        <p class="form-hint" id="capital-warning" hidden></p>
+        <div class="grid grid-4" id="capital-cards-grid">
+          <article class="stat-card">
+            <span class="stat-label">Costo de compra en stock</span>
+            <strong class="stat-value" id="cap-stock-cost">—</strong>
+            <span class="stat-hint" id="cap-stock-hint">Equipos en stock sin deuda</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Capital adicional admin</span>
+            <strong class="stat-value" id="cap-admin-extra">—</strong>
+            <span class="stat-hint" id="cap-admin-hint">Efectivo disponible en plante</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Total plante</span>
+            <strong class="stat-value text-success" id="cap-total-plante">—</strong>
+            <span class="stat-hint" id="cap-total-hint">Costo en stock + Capital adicional</span>
+          </article>
+          <article class="stat-card" id="cap-sales-card">
+            <span class="stat-label" id="cap-sales-label">Ventas de equipos</span>
+            <strong class="stat-value text-success" id="cap-sales-val">—</strong>
+            <span class="stat-hint" id="cap-sales-hint">Suma al capital adicional</span>
+          </article>
+          <article class="stat-card" id="cap-deduction-1-card">
+            <span class="stat-label" id="cap-deduction-1-label">Compras de usados</span>
+            <strong class="stat-value text-danger" id="cap-deduction-1-val">—</strong>
+            <span class="stat-hint" id="cap-deduction-1-hint">Total pagado en compras de usados</span>
+          </article>
+          <article class="stat-card" id="cap-deduction-2-card">
+            <span class="stat-label" id="cap-deduction-2-label">Costos de garantías</span>
+            <strong class="stat-value text-danger" id="cap-deduction-2-val">—</strong>
+            <span class="stat-hint" id="cap-deduction-2-hint">Costos de técnicos en garantías</span>
+          </article>
+          <article class="stat-card" id="cap-deduction-3-card">
+            <span class="stat-label" id="cap-deduction-3-label">Dispositivos ingresados</span>
+            <strong class="stat-value text-danger" id="cap-deduction-3-val">—</strong>
+            <span class="stat-hint" id="cap-deduction-3-hint">Costo de equipos ingresados</span>
+          </article>
+          <article class="stat-card" id="cap-personal-card">
+            <span class="stat-label" id="cap-personal-label">Gastos del negocio</span>
+            <strong class="stat-value text-danger" id="cap-personal-val">—</strong>
+            <span class="stat-hint" id="cap-personal-hint">Deducción al plante de equipos</span>
+          </article>
+        </div>
+        <div class="table-wrap is-cards mt-3" id="capital-movements-wrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tienda</th>
+                <th>Tipo</th>
+                <th class="text-right">Valor</th>
+                <th>Concepto</th>
+                <th>Registró</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="capital-movements"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card personal-panel mt-3" id="personal-panel" data-admin-only hidden>
+        <div class="card-header">
+          <div>
+            <h2>Gastos del negocio</h2>
+            <p>Gastos y deudas operativas del negocio. Descuentan del plante y cuentan con su propio reporte independiente.</p>
+          </div>
+          <div class="page-actions">
+            <a href="/reportes?tab=personal" class="btn btn-ghost btn-sm" id="btn-personal-reports-link">Ver reportes de gastos</a>
+            <button class="btn btn-primary btn-sm" id="btn-personal-add" type="button">+ Agregar gasto</button>
+            <button class="btn btn-dark btn-sm" id="btn-debt-add" type="button">+ Agregar deuda</button>
+          </div>
+        </div>
+        <div class="table-wrap is-cards">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Descripción / Acreedor</th>
+                <th>Observación</th>
+                <th class="text-right">Total</th>
+                <th class="text-right">Abonado</th>
+                <th class="text-right">Saldo</th>
+                <th>Estado</th>
+                <th>Plante</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="personal-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card inventory-position mt-3" id="inventory-position" data-admin-only hidden>
+        <div class="card-header">
+          <div>
+            <h2>Posición de teléfonos y cuentas por pagar</h2>
+            <p>Teléfonos en stock valorados a precio de compra. La plata propia y la deuda van separadas.</p>
+          </div>
+        </div>
+        <div class="grid grid-4">
+          <article class="stat-card">
+            <span class="stat-label">Teléfonos en inventario</span>
+            <strong class="stat-value" id="pos-phones-cost">—</strong>
+            <span class="stat-hint" id="pos-phones-hint">Costo de compra</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Plata propia</span>
+            <strong class="stat-value" id="pos-phones-paid-cost">—</strong>
+            <span class="stat-hint" id="pos-phones-paid-hint">Teléfonos sin deuda</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Teléfonos con deuda</span>
+            <strong class="stat-value text-danger" id="pos-phones-debt-cost">—</strong>
+            <span class="stat-hint" id="pos-phones-debt-hint">Ingresados con deuda</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Falta pagar de esos teléfonos</span>
+            <strong class="stat-value text-danger" id="pos-phones-owed">—</strong>
+            <span class="stat-hint">Saldo real de sus deudas</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Cuentas por pagar</span>
+            <strong class="stat-value" id="pos-debts-balance">—</strong>
+            <span class="stat-hint" id="pos-debts-hint">Deudas activas</span>
+          </article>
+        </div>
+      </section>
+
+      <article class="card scan-card">
+        <div class="card-header">
+          <div>
+            <h2>Escanear IMEI o código de barras</h2>
+            <p>Funciona con lector USB, Bluetooth o escritura manual. Presiona Enter.</p>
+          </div>
+        </div>
+        <div class="scan-row">
+          <div class="input-with-cam flex-1">
+            <input type="search" id="scan-input" placeholder="Escanea con lector o cámara, o escribe el código" autocomplete="off" enterkeyhint="search">
+            <button class="btn-cam-trigger" id="btn-scan-cam-icon" type="button" aria-label="Escanear con cámara" title="Escanear con cámara del celular">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
+          </div>
+          <button class="btn btn-outline scan-cam-btn" id="btn-scan-cam" type="button" title="Escanear con cámara del celular">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>Cámara</span>
+          </button>
+          <button class="btn btn-dark" id="btn-scan" type="button">Buscar</button>
+        </div>
+        <div id="scan-result" class="scan-result" hidden></div>
+      </article>
+
+      <div class="grid grid-4 mt-3">
+        <article class="stat-card">
+          <span class="stat-label">Unidades</span>
+          <strong class="stat-value" id="stat-stock-units">—</strong>
+          <span class="stat-hint">En stock por cantidad</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Productos</span>
+          <strong class="stat-value" id="stat-stock-products">—</strong>
+          <span class="stat-hint">Con registro de stock</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Stock bajo</span>
+          <strong class="stat-value" id="stat-low-stock">—</strong>
+          <span class="stat-hint">Requieren reposición</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Equipos</span>
+          <strong class="stat-value" id="stat-devices">—</strong>
+          <span class="stat-hint" id="stat-devices-hint">Serializados</span>
+        </article>
+      </div>
+
+      <div class="tabs mt-3" role="tablist" aria-label="Vistas de inventario">
+        <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="stock" id="tab-btn-stock">Stock</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="devices" id="tab-btn-devices">Dispositivos</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="movements" id="tab-btn-movements">Movimientos</button>
+      </div>
+
+      <section id="tab-stock" class="tab-panel">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Stock por cantidad</h2>
+              <p>Productos que no se controlan por IMEI.</p>
+            </div>
+            <span class="badge" id="stock-count">—</span>
+          </div>
+          <div class="filter-bar">
+            <div class="form-group">
+              <label for="stock-search">Buscar</label>
+              <input type="search" id="stock-search" placeholder="Producto, SKU o código">
+            </div>
+            <div class="form-group">
+              <label for="stock-category">Categoría</label>
+              <select id="stock-category"><option value="">Todas</option></select>
+            </div>
+            <div class="form-group">
+              <label class="checkbox-row" for="stock-low">
+                <input type="checkbox" id="stock-low">
+                <span>Solo stock bajo</span>
+              </label>
+              <label class="checkbox-row" for="stock-zero">
+                <input type="checkbox" id="stock-zero" checked>
+                <span>Incluir cero</span>
+              </label>
+            </div>
+          </div>
+          <div class="table-wrap is-cards">
+            <table>
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Categoría</th>
+                  <th>SKU / Código</th>
+                  <th class="text-right">Cantidad</th>
+                  <th class="text-right">Mínimo</th>
+                  <th class="text-right">Precio</th>
+                  <th>Tienda</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="stock-tbody">
+                <tr><td colspan="8" class="empty-state">Cargando inventario…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="tab-devices" class="tab-panel" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Dispositivos serializados</h2>
+              <p>Equipos nuevos, exhibición o recibidos, identificados por IMEI.</p>
+            </div>
+            <span class="badge" id="devices-count">—</span>
+          </div>
+          <div class="filter-bar">
+            <div class="form-group">
+              <label for="device-search">Buscar</label>
+              <input type="search" id="device-search" placeholder="IMEI, marca o modelo">
+            </div>
+            <div class="form-group">
+              <label for="device-status">Estado</label>
+              <select id="device-status">
+                <option value="">Todos</option>
+                <option value="en_stock">En stock</option>
+                <option value="en_servicio">En servicio</option>
+                <option value="prestado">Prestado</option>
+                <option value="vendido">Vendido</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="device-category">Categoría</label>
+              <select id="device-category"><option value="">Todas</option></select>
+            </div>
+          </div>
+          <div class="table-wrap is-cards">
+            <table>
+              <thead>
+                <tr>
+                  <th>Equipo</th>
+                  <th>IMEI / Código</th>
+                  <th>Categoría</th>
+                  <th>Estado</th>
+                  <th>Condición</th>
+                  <th class="text-right">Compra</th>
+                  <th class="text-right">Venta</th>
+                  <th>Tienda</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="devices-tbody">
+                <tr><td colspan="9" class="empty-state">Cargando dispositivos…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="tab-movements" class="tab-panel" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Movimientos de stock</h2>
+              <p>Entradas, salidas y ajustes manuales.</p>
+            </div>
+            <span class="badge" id="movements-count">—</span>
+          </div>
+          <div class="table-wrap is-cards">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Producto</th>
+                  <th>Tipo</th>
+                  <th class="text-right">Cantidad</th>
+                  <th>Motivo</th>
+                  <th>Usuario</th>
+                  <th>Tienda</th>
+                </tr>
+              </thead>
+              <tbody id="movements-tbody">
+                <tr><td colspan="7" class="empty-state">Cargando movimientos…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261116a" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/device-catalog.js?v=20261105i" defer></script>
+  <script src="/js/inventory.js?v=20261110b" defer></script>
+  <script src="/js/pwa.js?v=20261108b" defer></script>
+</body>
+</html>
+
+

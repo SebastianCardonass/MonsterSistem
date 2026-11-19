@@ -1,0 +1,27 @@
+[Unit]
+Description=MONSTER POS (Gunicorn)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=monster
+Group=monster
+WorkingDirectory=/srv/monster
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/monster/.venv/bin/gunicorn -c /srv/monster/deploy/gunicorn.conf.py wsgi:app
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Endurecimiento del servicio
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,308 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <title>Ventas · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Fase 3</span>
+          <h1>Punto de venta</h1>
+          <p>Escanea o busca, arma el carrito y cobra con comprobante imprimible.</p>
+        </div>
+        <div class="page-actions pos-page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <a class="btn btn-ghost" href="/ventas/historial">Historial</a>
+          <button class="btn btn-ghost" id="btn-sales-refresh" type="button">Actualizar</button>
+        </div>
+      </section>
+
+      <button class="pos-mobile-cart-btn" id="pos-mobile-cart-btn" type="button" hidden>
+        <span>🛒 <span id="pos-mobile-cart-count">0 artículos</span> en el carrito</span>
+        <strong id="pos-mobile-cart-total">$ 0 &rarr;</strong>
+      </button>
+
+      <section class="pos-layout">
+        <div class="pos-catalog">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Buscar y escanear</h2>
+                <p>IMEI de equipos o código de barras de productos</p>
+              </div>
+              <span class="badge badge-info" id="pos-available">—</span>
+            </div>
+
+            <div class="scan-row">
+              <div class="form-group flex-1">
+                <label for="pos-scan">Lector o código</label>
+                <div class="input-with-cam">
+                  <input type="text" id="pos-scan" autocomplete="off"
+                         placeholder="Escanea con lector o cámara, o escribe el código">
+                  <button class="btn-cam-trigger" id="btn-pos-cam-icon" type="button" aria-label="Escanear con cámara" title="Escanear con la cámara del celular">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  </button>
+                </div>
+              </div>
+              <button class="btn btn-outline scan-cam-btn" id="btn-pos-cam" type="button" title="Escanear con cámara del celular">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>Cámara</span>
+              </button>
+              <button class="btn btn-dark scan-add" id="btn-pos-scan" type="button">Agregar</button>
+            </div>
+
+            <div class="form-group mt-2">
+              <label for="pos-search">Filtrar resultados</label>
+              <input type="search" id="pos-search" autocomplete="off"
+                     placeholder="Marca, modelo, nombre del producto o SKU">
+            </div>
+
+            <div class="tabs mt-2" role="tablist" aria-label="Tipo de ítem">
+              <button class="tab is-active" type="button" role="tab" data-pos-tab="all" aria-selected="true">Todo</button>
+              <button class="tab" type="button" role="tab" data-pos-tab="device" aria-selected="false">Equipos</button>
+              <button class="tab" type="button" role="tab" data-pos-tab="product" aria-selected="false">Productos</button>
+            </div>
+
+            <div id="pos-results" class="pos-results">
+              <p class="result-empty">Cargando catálogo de la tienda…</p>
+            </div>
+          </article>
+        </div>
+
+        <aside class="pos-side">
+          <article class="card pos-cart-card">
+            <div class="card-header">
+              <div>
+                <h2>Venta actual</h2>
+                <p id="pos-store-label">—</p>
+              </div>
+              <span class="badge" id="cart-count">0 ítems</span>
+            </div>
+
+            <div id="cart-items" class="cart-items">
+              <p class="result-empty">Agrega productos o equipos para comenzar.</p>
+            </div>
+
+            <!-- Retoma / Equipo en parte de pago -->
+            <div class="pos-trade-in-box mt-2" id="pos-trade-in-box">
+              <div id="trade-in-empty">
+                <button class="btn btn-ghost btn-sm w-100" id="btn-add-trade-in" type="button" style="border: 1px dashed var(--border-color, #cbd5e1); width: 100%; justify-content: center; padding: 7px 10px; font-weight: 500;">
+                  <span style="font-size:1.1em; margin-right:4px;">&#43;</span> Recibir equipo usado (Retoma)
+                </button>
+              </div>
+              <div id="trade-in-card" class="trade-in-card" hidden style="background: rgba(239, 68, 68, 0.04); border: 1px solid #fca5a5; border-radius: 8px; padding: 10px;">
+                <div class="row-between" style="display:flex; justify-content:space-between; align-items:center;">
+                  <span class="badge badge-warning" style="font-size:0.75rem; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; font-weight:600;">Retoma / Parte de pago</span>
+                  <div style="display:flex; gap:4px;">
+                    <button class="btn btn-ghost btn-sm" id="btn-edit-trade-in" type="button" style="padding:2px 8px; font-size:0.8rem;">Editar</button>
+                    <button class="btn btn-danger btn-sm" id="btn-remove-trade-in" type="button" style="padding:2px 8px; font-size:0.8rem;">Quitar</button>
+                  </div>
+                </div>
+                <div class="mt-1" style="font-weight:600; font-size:0.92rem; color:var(--text, #1e293b);" id="trade-in-title">—</div>
+                <div class="small muted" style="font-size:0.8rem; color:#64748b;" id="trade-in-subtitle">—</div>
+                <div class="row-between mt-1" style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #fca5a5; padding-top:6px; margin-top:6px;">
+                  <span class="small muted" style="font-size:0.82rem;">Valor deducido:</span>
+                  <strong style="color:#dc2626; font-size:0.95rem;" id="trade-in-amount">-$ 0</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="cart-totals">
+              <div class="row-between">
+                <span class="muted small">Subtotal</span>
+                <strong id="cart-subtotal">$ 0</strong>
+              </div>
+              <div class="row-between mt-2">
+                <span class="muted small">Descuentos</span>
+                <strong id="cart-discount-total">$ 0</strong>
+              </div>
+              <div class="row-between mt-2" id="cart-gift-row" hidden>
+                <span class="muted small">Obsequios (sin costo para el cliente)</span>
+                <strong id="cart-gift-total">$ 0</strong>
+              </div>
+              <div class="row-between mt-2" id="cart-trade-in-row" hidden>
+                <span class="muted small">Retoma (equipo usado)</span>
+                <strong style="color:#dc2626;" id="cart-trade-in-total">-$ 0</strong>
+              </div>
+              <div class="row-between cart-total-row">
+                <span>Total</span>
+                <strong id="cart-total">$ 0</strong>
+              </div>
+            </div>
+
+            <div class="form-group mt-2">
+              <label for="cart-talonario">Número de talonario</label>
+              <input type="text" id="cart-talonario" maxlength="30" autocomplete="off"
+                     autocapitalize="characters" spellcheck="false" placeholder="Libreta usada en esta venta">
+              <p class="form-hint" id="talonario-hint">Obligatorio si la venta incluye teléfonos, tablets, relojes o portátiles.</p>
+            </div>
+
+            <div class="form-grid mt-2">
+              <div class="form-group">
+                <label for="cart-payment">Método de pago</label>
+                <select id="cart-payment">
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="tarjeta">Tarjeta</option>
+                  <option value="mixto">Mixto</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="cart-notes">Notas</label>
+                <input type="text" id="cart-notes" maxlength="2000" placeholder="Opcional">
+              </div>
+            </div>
+
+            <div id="mixed-panel" class="mixed-panel" hidden>
+              <p class="form-hint" id="mixed-help">Reparte el total entre dos o más métodos. La suma debe coincidir exactamente.</p>
+              <div class="form-grid">
+                <div class="form-group" id="mixed-cash-group">
+                  <label for="mixed-cash">Efectivo</label>
+                  <input type="text" id="mixed-cash" value="0" inputmode="decimal" autocomplete="off" data-mixed>
+                </div>
+                <div class="form-group" id="mixed-card-group">
+                  <label for="mixed-card">Tarjeta</label>
+                  <input type="text" id="mixed-card" value="0" inputmode="decimal" autocomplete="off" data-mixed>
+                </div>
+              </div>
+              <div class="mixed-transfers">
+                <div class="mixed-transfers-head">
+                  <span class="stat-label">Transferencias</span>
+                  <button class="btn btn-ghost btn-sm" type="button" id="btn-add-transfer">Agregar transferencia</button>
+                </div>
+                <div class="form-grid" id="transfer-rows"></div>
+              </div>
+              <div class="form-group mixed-summary">
+                <span class="stat-label">Suma del desglose</span>
+                <strong id="mixed-sum">$ 0</strong>
+                <span class="stat-hint" id="mixed-hint">—</span>
+              </div>
+            </div>
+            <p class="form-hint cash-warning" id="cash-warning" hidden></p>
+          </article>
+
+          <article class="card mt-2">
+            <div class="card-header">
+              <div>
+                <h2>Cliente</h2>
+                <p>Obligatorio para equipos con IMEI</p>
+              </div>
+            </div>
+            <div id="buyer-selected" class="selected-person">
+              <span class="muted small">Sin cliente seleccionado. Los productos por cantidad no lo exigen.</span>
+            </div>
+            <div class="form-group mt-2">
+              <label for="buyer-search">Buscar cliente</label>
+              <input type="search" id="buyer-search" autocomplete="off"
+                     placeholder="Nombre, cédula o teléfono">
+              <div class="result-list" id="buyer-results"></div>
+            </div>
+            <button class="btn btn-ghost mt-2" id="btn-new-buyer" type="button">Registrar cliente</button>
+          </article>
+
+          <div class="pos-checkout">
+            <div>
+              <span class="stat-label">Total a cobrar</span>
+              <strong class="purchase-total" id="pos-total">$ 0</strong>
+            </div>
+            <div class="page-actions">
+              <button class="btn btn-ghost" id="btn-clear-cart" type="button">Limpiar</button>
+              <button class="btn btn-primary" id="btn-checkout" type="button">Cobrar</button>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/device-catalog.js?v=20261108c" defer></script>
+  <script src="/js/sales.js?v=20261108c" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

@@ -1,0 +1,272 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Caja de MONSTER">
+  <title>Caja · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Fase 5 · Caja</span>
+          <h1>Caja</h1>
+          <p>Apertura, movimientos de efectivo, cierre y reapertura por tienda y fecha.</p>
+        </div>
+        <div class="page-actions pos-page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="page-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <div class="store-picker">
+            <label for="cash-date">Fecha de negocio</label>
+            <input type="date" id="cash-date">
+          </div>
+          <button class="btn btn-ghost" id="btn-cash-refresh" type="button">Actualizar</button>
+        </div>
+      </section>
+
+      <section class="cash-banner" id="cash-banner">
+        <div class="cash-banner-main">
+          <span class="badge" id="cash-status">Cargando…</span>
+          <h2 id="cash-title">Caja del día</h2>
+          <p class="muted small" id="cash-subtitle">—</p>
+        </div>
+        <div class="cash-banner-actions">
+          <button class="btn btn-primary" id="btn-cash-open" type="button" hidden>Abrir caja</button>
+          <button class="btn btn-dark" id="btn-cash-income" type="button" hidden>Registrar ingreso</button>
+          <button class="btn btn-ghost" id="btn-cash-expense" type="button" hidden>Registrar egreso</button>
+          <button class="btn btn-dark" id="btn-cash-close" type="button" hidden>Cerrar caja</button>
+          <button class="btn btn-ghost" id="btn-cash-reopen" type="button" hidden>Reabrir caja</button>
+        </div>
+      </section>
+
+      <div class="grid grid-4 mt-3">
+        <article class="stat-card">
+          <span class="stat-label">Apertura</span>
+          <strong class="stat-value" id="cash-opening">—</strong>
+          <span class="stat-hint" id="cash-opened-by">—</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Ventas en efectivo</span>
+          <strong class="stat-value" id="cash-sales-cash">—</strong>
+          <span class="stat-hint" id="cash-sales-count">—</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Ingresos manuales</span>
+          <strong class="stat-value" id="cash-income">—</strong>
+          <span class="stat-hint">Entradas de efectivo</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Egresos</span>
+          <strong class="stat-value text-danger" id="cash-expenses">—</strong>
+          <span class="stat-hint">Salidas de efectivo</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Efectivo esperado</span>
+          <strong class="stat-value" id="cash-expected">—</strong>
+          <span class="stat-hint">Apertura + ingresos − egresos</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Efectivo contado</span>
+          <strong class="stat-value" id="cash-counted">—</strong>
+          <span class="stat-hint" id="cash-counted-hint">Disponible al cerrar</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Diferencia</span>
+          <strong class="stat-value" id="cash-difference">—</strong>
+          <span class="stat-hint">Contado − esperado</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Ventas totales</span>
+          <strong class="stat-value" id="cash-sales-total">—</strong>
+          <span class="stat-hint" id="cash-sales-mixed">—</span>
+        </article>
+      </div>
+
+      <div class="grid grid-2 mt-3">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Ventas por medio de pago</h2>
+              <p>Operaciones completadas de la fecha</p>
+            </div>
+          </div>
+          <dl class="kv">
+            <dt>Efectivo</dt>
+            <dd id="pay-cash">—</dd>
+            <dt>Transferencia</dt>
+            <dd id="pay-transfer">—</dd>
+            <dt>Tarjeta</dt>
+            <dd id="pay-card">—</dd>
+            <dt>Pago mixto</dt>
+            <dd id="pay-mixed">—</dd>
+            <dt>Total vendido</dt>
+            <dd id="pay-total">—</dd>
+          </dl>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Cierre de la fecha</h2>
+              <p>Resumen guardado al cerrar la caja</p>
+            </div>
+          </div>
+          <dl class="kv">
+            <dt>Estado</dt>
+            <dd id="closing-status">—</dd>
+            <dt>Cerrada por</dt>
+            <dd id="closing-user">—</dd>
+            <dt>Cerrada el</dt>
+            <dd id="closing-at">—</dd>
+            <dt>Notas</dt>
+            <dd id="closing-notes">—</dd>
+            <dt>Reapertura</dt>
+            <dd id="closing-reopen">—</dd>
+          </dl>
+        </article>
+      </div>
+
+      <article class="card mt-3">
+        <div class="card-header">
+          <div>
+            <h2>Movimientos de la fecha</h2>
+            <p>Ventas en efectivo, ingresos y egresos registrados.</p>
+          </div>
+          <span class="badge" id="movements-count">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Tipo</th>
+                <th>Concepto</th>
+                <th>Usuario</th>
+                <th class="text-right">Monto</th>
+              </tr>
+            </thead>
+            <tbody id="movements-tbody">
+              <tr><td colspan="5" class="empty-state">Cargando movimientos…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card mt-3">
+        <div class="card-header">
+          <div>
+            <h2>Historial de cierres</h2>
+            <p>Últimos cierres de la tienda seleccionada.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-closings-refresh" type="button">Actualizar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th class="text-right">Apertura</th>
+                <th class="text-right">Ventas</th>
+                <th class="text-right">Esperado</th>
+                <th class="text-right">Contado</th>
+                <th class="text-right">Diferencia</th>
+                <th>Estado</th>
+                <th>Notas</th>
+              </tr>
+            </thead>
+            <tbody id="closings-tbody">
+              <tr><td colspan="8" class="empty-state">Cargando cierres…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/cash.js?v=20261104g" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

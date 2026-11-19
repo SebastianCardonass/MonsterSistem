@@ -1,0 +1,206 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <meta name="description" content="Configuración de impresión y etiquetas de MONSTER">
+  <title>Configuración · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MONSTER">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="/css/SweetAlert.css">
+  <link rel="stylesheet" href="/css/styles.css?v=20261105j">
+  <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <a class="brand" href="/home" aria-label="Monster, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.6" width="10" height="18.8" rx="2.4"/><path d="M10.6 18.4h2.8"/></svg>
+        </span>
+        <span class="brand-text" translate="no">MONSTER<small>POS</small></span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-alerts" type="button" aria-label="Ver alertas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="alerts-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <div class="user-chip" title="Sesión actual">
+          <span class="avatar" data-field="user-initials">--</span>
+          <span class="user-chip-text">
+            <strong data-field="user-name">Cargando…</strong>
+            <small data-field="user-role">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-logout" type="button">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sidebar-store">
+        <span class="eyebrow">Tienda activa</span>
+        <strong data-field="store-name">—</strong>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a class="nav-link" href="/home" data-route="/home" data-permission="dashboard">Inicio</a>
+        <a class="nav-link" href="/dashboard" data-route="/dashboard" data-permission="dashboard">Dashboard</a>
+        <a class="nav-link" href="/caja" data-route="/caja" data-permission="cash">Caja</a>
+        <a class="nav-link" href="/reportes" data-route="/reportes" data-permission="reports">Reportes</a>
+        <a class="nav-link" href="/catalogo" data-route="/catalogo" data-permission="catalog">Catálogo</a>
+        <a class="nav-link" href="/inventario" data-route="/inventario" data-permission="inventory_view">Inventario</a>
+        <a class="nav-link" href="/compras-usados" data-route="/compras-usados" data-permission="purchases_used">Compras usados</a>
+        <a class="nav-link" href="/ventas" data-route="/ventas" data-permission="sales">Ventas</a>
+        <a class="nav-link" href="/ventas/historial" data-route="/ventas/historial" data-permission="sales">Historial</a>
+        <a class="nav-link" href="/mantenimientos" data-route="/mantenimientos" data-permission="maintenance">Mantenimientos</a>
+        <a class="nav-link" href="/garantias" data-route="/garantias" data-permission="warranties">Garantías</a>
+        <a class="nav-link" href="/prestamos" data-route="/prestamos" data-permission="loans,loans_request">Préstamos</a>
+        <a class="nav-link" href="/tecnicos" data-route="/tecnicos" data-permission="technicians">Técnicos</a>
+        <a class="nav-link" href="/etiquetas" data-route="/etiquetas" data-permission="labels">Etiquetas</a>
+        <a class="nav-link" href="/dispositivos" data-route="/dispositivos" data-permission="devices">Dispositivos</a>
+        <a class="nav-link" href="/proveedores" data-route="/proveedores" data-permission="suppliers,debts,purchases">Proveedores</a>
+        <a class="nav-link" href="/deudas" data-route="/deudas" data-permission="debts">Deudas</a>
+        <a class="nav-link" href="/tiendas" data-route="/tiendas" data-permission="stores">Tiendas</a>
+        <a class="nav-link" href="/usuarios" data-route="/usuarios" data-permission="users">Usuarios</a>
+        <a class="nav-link" href="/configuracion" data-route="/configuracion" data-permission="settings">Configuración</a>
+      </nav>
+      <div class="sidebar-footer">
+        <p class="muted xs">Monster · Colombia</p>
+        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main" id="main-content">
+      <section class="page-head">
+        <div>
+          <span class="eyebrow">Fase 6 · Configuración</span>
+          <h1>Configuración</h1>
+          <p>Ancho del comprobante, texto de garantía y tamaño predeterminado de etiquetas.</p>
+        </div>
+        <div class="page-actions">
+          <label class="store-picker" data-store-picker>
+            <span>Tienda</span>
+            <select id="settings-store" aria-label="Tienda de trabajo"></select>
+          </label>
+          <button class="btn btn-ghost" id="btn-settings-refresh" type="button">Actualizar</button>
+        </div>
+      </section>
+
+      <div class="grid grid-2 mt-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Comprobante</h2>
+              <p>Se aplica a los tickets de venta y a los cobros de préstamos.</p>
+            </div>
+            <span class="badge" id="settings-scope">—</span>
+          </div>
+
+          <form id="settings-print-form" class="stack" novalidate>
+            <fieldset class="form-group width-options">
+              <legend>Ancho del papel</legend>
+              <label class="width-option">
+                <input type="radio" name="ticket-width" value="58">
+                <span class="width-option-body">
+                  <strong>58 mm</strong>
+                  <small>Impresoras portátiles y de bolsillo</small>
+                </span>
+              </label>
+              <label class="width-option">
+                <input type="radio" name="ticket-width" value="80">
+                <span class="width-option-body">
+                  <strong>80 mm</strong>
+                  <small>Impresora de mostrador estándar</small>
+                </span>
+              </label>
+            </fieldset>
+
+            <div class="form-group">
+              <label for="settings-warranty-days">Días de garantía</label>
+              <input type="number" id="settings-warranty-days" min="1" max="3650" step="1" inputmode="numeric">
+              <span class="form-hint">Vigencia que se valida al abrir un reclamo en Garantías. 365 = 1 año.</span>
+            </div>
+
+            <div class="form-group">
+              <label for="settings-warranty">Texto de garantía</label>
+              <textarea id="settings-warranty" rows="5" maxlength="1000" placeholder="Garantía de 1 año por defectos de fábrica…"></textarea>
+              <div class="row-between">
+                <span class="form-hint">Se imprime al final del comprobante. Vacío = sin garantía.</span>
+                <span class="form-hint" id="settings-warranty-count">0/1000</span>
+              </div>
+            </div>
+
+            <div class="row">
+              <button class="btn btn-primary" id="btn-save-print" type="submit">Guardar impresión</button>
+              <button class="btn btn-ghost" id="btn-open-receipt-example" type="button">Probar con una venta</button>
+            </div>
+            <p class="form-hint" id="settings-status" role="status" aria-live="polite"></p>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Etiquetas</h2>
+              <p>Tamaño que se selecciona al abrir la pantalla de etiquetas.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="settings-label-size">Tamaño predeterminado</label>
+            <select id="settings-label-size"></select>
+            <span class="form-hint" id="settings-label-hint">—</span>
+          </div>
+          <button class="btn btn-primary" id="btn-save-label" type="button">Guardar etiqueta</button>
+
+          <div class="settings-note mt-3">
+            <strong>Consejo de impresión</strong>
+            <p class="small muted">En el diálogo del navegador elige la impresora térmica, escala 100 % y márgenes mínimos. El ancho del ticket se controla desde aquí o desde el botón 58/80 mm del comprobante.</p>
+          </div>
+        </article>
+      </div>
+
+      <article class="card mt-3">
+        <div class="card-header">
+          <div>
+            <h2>Vista previa</h2>
+            <p>Así se reparte el contenido según el ancho elegido.</p>
+          </div>
+          <span class="badge" id="settings-preview-width">80 mm</span>
+        </div>
+        <div class="ticket-preview-wrap">
+          <div class="ticket-preview" id="ticket-preview" aria-label="Vista previa del comprobante">
+            <div class="ticket-preview-head">
+              <strong>MONSTER CENTRO</strong>
+              <span>Comprobante de venta</span>
+            </div>
+            <div class="ticket-preview-row"><span>iPhone 13 128 GB</span><strong>$ 1.850.000</strong></div>
+            <div class="ticket-preview-row"><span>Forro transparente</span><strong>$ 25.000</strong></div>
+            <div class="ticket-preview-row total"><span>Total</span><strong>$ 1.875.000</strong></div>
+            <div class="ticket-preview-warranty" id="ticket-preview-warranty">Garantía de 30 días por defectos de fábrica.</div>
+          </div>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script src="/js/SweetAlert.js" defer></script>
+  <script src="/js/camera-scanner.js?v=20261105e" defer></script>
+  <script src="/js/app.js?v=20261105e" defer></script>
+  <script src="/js/shell.js?v=20261105b" defer></script>
+  <script src="/js/alerts.js?v=20261104g" defer></script>
+  <script src="/js/pwa.js?v=20261104g" defer></script>
+  <script src="/js/settings.js?v=20261104g" defer></script>
+</body>
+</html>
+
+

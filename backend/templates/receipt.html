@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Factura {{ sale.receipt_number }} · {{ store.name }}</title>
+  <style>
+    :root {
+      --ink: #111;
+      --muted: #555;
+      --line: #bbb;
+      --danger: #b31222;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: #eceef1;
+      color: var(--ink);
+      font-family: "Cascadia Mono", "SFMono-Regular", Consolas, "Courier New", monospace;
+      font-size: 11px;
+      line-height: 1.32;
+    }
+    .screen-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 auto 14px;
+    }
+    .screen-actions button,
+    .screen-actions .action-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid #c9ccd1;
+      border-radius: 9px;
+      background: #fff;
+      color: #111;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .screen-actions button.primary {
+      background: #e11d2e;
+      border-color: #e11d2e;
+      color: #fff;
+    }
+    .width-switch {
+      display: inline-flex;
+      padding: 3px;
+      border: 1px solid #c9ccd1;
+      border-radius: 9px;
+      background: #fff;
+      gap: 3px;
+    }
+    .width-switch button {
+      min-height: 32px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      font-size: 12px;
+    }
+    .width-switch button.is-active {
+      background: #15161a;
+      color: #fff;
+    }
+
+    .ticket {
+      width: {{ ticket_width_mm }}mm;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 4mm 3mm;
+      background: #fff;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+    }
+    {% if ticket_width_mm <= 58 %}
+    .ticket { font-size: 9.4px; padding: 3mm 2mm; }
+    {% endif %}
+
+    .center { text-align: center; }
+    .wordmark {
+      font-size: 1.9em;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      line-height: 1.05;
+    }
+    .wordmark span {
+      margin-left: 3px;
+      font-size: 0.52em;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: var(--muted);
+    }
+    .store-name {
+      margin-top: 3px;
+      font-size: 1.02em;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .store-meta { margin-top: 1px; color: var(--muted); font-size: 0.92em; }
+
+    .rule {
+      margin: 6px 0;
+      border: 0;
+      border-top: 1px dashed var(--line);
+    }
+    .rule.heavy {
+      margin: 7px 0;
+      border-top: 2px solid var(--ink);
+    }
+
+    .doc { margin: 1px 0; }
+    .doc-title {
+      margin: 0;
+      font-size: 0.98em;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .doc-number {
+      margin-top: 2px;
+      font-size: 1.32em;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .meta-row span:first-child { color: var(--muted); }
+    .meta-row span:last-child { text-align: right; }
+    .meta-row.sub span { font-size: 0.94em; }
+
+    .section-label {
+      margin: 2px 0 2px;
+      font-size: 0.8em;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .person strong { display: block; font-size: 1.02em; }
+    .person div { color: var(--muted); font-size: 0.94em; }
+
+    .items {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .items th {
+      padding: 3px 0;
+      border-bottom: 1px solid var(--ink);
+      font-size: 0.76em;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-align: left;
+      text-transform: uppercase;
+    }
+    .items td {
+      padding: 4px 0;
+      border-bottom: 1px dotted #d6d6d6;
+      vertical-align: top;
+    }
+    .items tr:last-child td { border-bottom: 0; }
+    .items .idx { width: 6%; }
+    .items .qty { width: 12%; text-align: center; }
+    .items .amount { width: 27%; text-align: right; white-space: nowrap; }
+    .items .desc { padding-right: 4px; overflow-wrap: anywhere; }
+    .items .desc strong { font-weight: 700; }
+    .items .sub {
+      display: block;
+      color: var(--muted);
+      font-size: 0.9em;
+      overflow-wrap: anywhere;
+    }
+    .items .disc {
+      display: block;
+      color: var(--danger);
+      font-size: 0.9em;
+    }
+
+    .totals { margin-top: 2px; }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .total-row span:first-child { color: var(--muted); }
+    .total-row.grand {
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 2px solid var(--ink);
+      font-size: 1.3em;
+      font-weight: 800;
+    }
+    .total-row.grand span:first-child { color: var(--ink); }
+    .total-row.lines {
+      margin-top: 4px;
+      font-size: 0.9em;
+    }
+
+    .note { overflow-wrap: anywhere; }
+    .warranty {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 0.9em;
+      text-align: justify;
+    }
+
+    .status {
+      margin: 7px 0;
+      padding: 5px 6px;
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      font-size: 1.05em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .status small {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.82em;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .footer { margin-top: 2px; }
+    .footer strong {
+      display: block;
+      font-size: 1.02em;
+      letter-spacing: 0.04em;
+    }
+    .footer span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.88em;
+    }
+
+    @page {
+      size: {{ ticket_width_mm }}mm auto;
+      margin: 0;
+    }
+    @media print {
+      body {
+        padding: 0;
+        background: #fff;
+        font-size: {% if ticket_width_mm <= 58 %}9.4px{% else %}11px{% endif %};
+      }
+      .screen-actions { display: none !important; }
+      .ticket {
+        width: 100%;
+        margin: 0;
+        padding: 2mm;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-actions">
+    <button type="button" class="primary" id="btn-print-receipt">Imprimir térmica</button>
+    <a class="action-link" href="{{ sale.invoice_path }}" id="btn-download-invoice">Descargar factura PDF</a>
+    <div class="width-switch" role="group" aria-label="Ancho del ticket">
+      <button type="button" data-ticket-width="58" class="{{ 'is-active' if ticket_width_mm == 58 }}" aria-pressed="{{ 'true' if ticket_width_mm == 58 else 'false' }}">58 mm</button>
+      <button type="button" data-ticket-width="80" class="{{ 'is-active' if ticket_width_mm == 80 }}" aria-pressed="{{ 'true' if ticket_width_mm == 80 else 'false' }}">80 mm</button>
+    </div>
+    <button type="button" id="btn-close-receipt">Cerrar</button>
+  </div>
+
+  <article class="ticket">
+    <header class="center">
+      <div class="wordmark">MONSTER<span>POS</span></div>
+      <div class="store-name">{{ store.name }}</div>
+      {% if store.address %}<div class="store-meta">{{ store.address }}</div>{% endif %}
+      {% if store.phone %}<div class="store-meta">Tel. {{ store.phone }}</div>{% endif %}
+      {% if store.email %}<div class="store-meta">{{ store.email }}</div>{% endif %}
+      <div class="store-meta">NIT / Código: {{ store.code }}</div>
+    </header>
+
+    <hr class="rule heavy">
+
+    <div class="center doc">
+      <h2 class="doc-title">Factura de venta</h2>
+      <div class="doc-number">{{ sale.receipt_number }}</div>
+    </div>
+
+    {% if sale.status == 'anulada' %}
+    <div class="status">
+      Venta anulada
+      <small>{{ sale.cancellation_reason }}</small>
+    </div>
+    {% endif %}
+
+    <hr class="rule">
+
+    <div class="meta">
+      <div class="meta-row"><span>Fecha</span><span>{{ created_local.strftime('%d/%m/%Y %H:%M') }}</span></div>
+      <div class="meta-row"><span>Pedido</span><span>#{{ '%06d'|format(sale.id) }}</span></div>
+      {% if sale.talonario_number %}
+      <div class="meta-row"><span>Talonario</span><span>{{ sale.talonario_number }}</span></div>
+      {% endif %}
+      <div class="meta-row"><span>Cajero</span><span>{{ sale.user_name or '—' }}</span></div>
+      <div class="meta-row"><span>Tienda</span><span>{{ store.code }}</span></div>
+      <div class="meta-row"><span>Pago</span><span>{{ sale.payment_method|payment_label }}</span></div>
+      {% for method, amount in sale.payment_breakdown.items() %}
+      <div class="meta-row sub"><span>{{ method|payment_label }}</span><span>{{ amount|cop }}</span></div>
+      {% endfor %}
+    </div>
+
+    {% if sale.person %}
+    <hr class="rule">
+    <div class="section-label">Cliente</div>
+    <div class="person">
+      <strong>{{ sale.person.full_name }}</strong>
+      <div>{{ sale.person.document_type }} {{ sale.person.document_number }}</div>
+      {% if sale.person.phone %}<div>Tel. {{ sale.person.phone }}</div>{% endif %}
+      {% if sale.person.email %}<div>{{ sale.person.email }}</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <hr class="rule">
+
+    <table class="items">
+      <thead>
+        <tr>
+          <th class="idx">#</th>
+          <th>Artículo</th>
+          <th class="qty">Cant.</th>
+          <th class="amount">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in sale['items'] %}
+        <tr>
+          <td class="idx">{{ loop.index }}</td>
+          <td class="desc">
+            <strong>{{ item.description }}</strong>
+            <span class="sub">
+              {% if item.imei and item.imei not in item.description %}{{ item.serial_label or 'IMEI' }} {{ item.imei }} · {% elif item.sku and item.sku not in item.description %}SKU {{ item.sku }} · {% endif %}
+              {% if item.is_gift %}
+                {{ item.quantity }} × {{ 0|cop }}
+              {% else %}
+                {{ item.quantity }} × {{ (item.customer_unit_price if item.customer_unit_price is defined else item.unit_price)|cop }}
+              {% endif %}
+            </span>
+            {% if item.is_gift %}
+              <span class="disc" style="color:#16a34a;font-weight:700;">OBSEQUIO (Sin costo)</span>
+            {% elif (item.customer_discount if item.customer_discount is defined else item.discount) and (item.customer_discount if item.customer_discount is defined else item.discount) > 0 %}
+              <span class="disc">Descuento -{{ (item.customer_discount if item.customer_discount is defined else item.discount)|cop }}</span>
+            {% endif %}
+          </td>
+          <td class="qty">{{ item.quantity }}</td>
+          <td class="amount">
+            {% if item.is_gift %}
+              OBSEQUIO
+            {% else %}
+              {{ (item.customer_line_total if item.customer_line_total is defined else item.line_total)|cop }}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <hr class="rule">
+
+    <div class="totals">
+      <div class="total-row"><span>Subtotal</span><span>{{ sale.subtotal|cop }}</span></div>
+      {% if sale.discount and sale.discount > 0 %}
+      <div class="total-row"><span>Descuento</span><span>-{{ sale.discount|cop }}</span></div>
+      {% endif %}
+      {% if sale.gift_total and sale.gift_total > 0 %}
+      <div class="total-row"><span>Obsequios</span><span>Cortesía ($ 0)</span></div>
+      {% endif %}
+      <div class="total-row grand"><span>TOTAL</span><span>{{ sale.total|cop }}</span></div>
+      {% if sale.trade_in_total and sale.trade_in_total > 0 %}
+      <div class="total-row" style="color:#b91c1c;"><span>Retoma (usado)</span><span>-{{ sale.trade_in_total|cop }}</span></div>
+      {% if sale.trade_in and sale.trade_in.summary %}
+      <div class="total-row lines" style="font-size:0.82em; color:var(--muted); text-align:right;"><span>{{ sale.trade_in.summary }}</span></div>
+      {% endif %}
+      {% endif %}
+      {% if sale.debt_pending_total and sale.debt_pending_total > 0 %}
+      <div class="total-row"><span>Deuda pendiente</span><span>-{{ sale.debt_pending_total|cop }}</span></div>
+      {% endif %}
+      {% if (sale.trade_in_total and sale.trade_in_total > 0) or (sale.debt_pending_total and sale.debt_pending_total > 0) %}
+      {% set payable = sale.total - (sale.debt_pending_total or 0) - (sale.trade_in_total or 0) %}
+      <div class="total-row" style="font-weight:700; margin-top:3px; padding-top:3px; border-top:1px dashed var(--ink);"><span>TOTAL A PAGAR</span><span>{{ payable|cop }}</span></div>
+      {% endif %}
+      <div class="total-row lines"><span>Total ítems</span><span>{{ sale.item_count }}</span></div>
+    </div>
+
+    {% if sale.notes %}
+    <hr class="rule">
+    <div class="section-label">Observaciones</div>
+    <div class="note">{{ sale.notes }}</div>
+    {% endif %}
+
+    {% if warranty_text %}
+    <div class="warranty">{{ warranty_text }}</div>
+    {% endif %}
+
+    <hr class="rule heavy">
+    <footer class="center footer">
+      <strong>¡Gracias por su compra!</strong>
+      <span>Conserva este comprobante para garantía y cambios.</span>
+      <span>MONSTER POS · {{ sale.item_count }} ítem(s)</span>
+    </footer>
+  </article>
+
+  <script src="/js/receipt.js" defer></script>
+</body>
+</html>

@@ -5,13 +5,14 @@ tags:
 aliases:
   - Inicio
   - Índice
+updated: 2026-11-19
 ---
 
 # MONSTER
 
-Sistema de gestión multi-tienda para tiendas de tecnología: punto de venta,
-inventario serializado por IMEI, compras de usados, deudas por objeto,
-préstamos, mantenimientos, caja y reportes.
+Sistema de gestión multi-tienda para tiendas de tecnología. Incluye punto de
+venta, inventario por IMEI o código interno, compras de usados, proveedores,
+garantías, deudas, préstamos, mantenimientos, caja y reportes.
 
 **Stack:** Flask (Python 3.11) · PostgreSQL 16 · JavaScript sin build · PWA.
 
@@ -37,17 +38,27 @@ préstamos, mantenimientos, caja y reportes.
 | 7.2 | Garantías: reclamos, ticket de recibo y cambio por equipo del inventario | Completada (2026-11-02) |
 | 7.3 | Proveedores (`/proveedores`), integración con Deudas y separación Clientes/Proveedores | Completada (2026-11-05, desplegada en producción) |
 
-Últimos cambios: módulo de **Proveedores** (`/proveedores`) y su vinculación directa
-con **Deudas**, diferenciación estricta de `people.is_supplier` vs `people.is_customer`
-para no mezclar clientes de ventas con proveedores, rediseño de navegación con
-Proveedores y Deudas en el grupo **ADMINISTRACIÓN**, y permisos para `administrador`
-y `superadministrador`. El detalle técnico vive en [[context]] §1, §7, §8.14, §8.16, §9 y §18.
+### Código revisado el 19 de noviembre de 2026
+
+| Si necesitas entender… | Ve a… |
+| --- | --- |
+| Un equipo usado recibido como parte de pago y su efecto en caja | [[docs/OPERACION_ACTUAL#Retoma en el POS\|Retoma en el POS]] |
+| Qué proveedor quedó registrado al ingresar un equipo | [[docs/OPERACION_ACTUAL#Proveedor y reparación pendiente por equipo\|Proveedor y reparación por equipo]] |
+| Cómo recibir una garantía de una venta previa al sistema | [[docs/OPERACION_ACTUAL#Garantías de ventas anteriores al sistema\|Garantías de ventas anteriores al sistema]] |
+| Cómo entran los gastos y abonos de deudas al Plante | [[docs/OPERACION_ACTUAL#Plante y deudas del negocio\|Plante y deudas del negocio]] |
+| Qué se debe comprobar antes de actualizar PostgreSQL | [[docs/OPERACION_ACTUAL#Migraciones de noviembre\|Migraciones de noviembre]] |
+
+La rama `main` se verificó en [GitLab](https://gitlab.com/jhoansebastianc680/monsterpos).
+Para trabajar con el repositorio desde otro equipo, ver
+[[context#2.6 Repositorio GitLab y bóveda|Repositorio GitLab y bóveda]]. La
+verificación del VPS y de su base de datos queda pendiente.
 
 ## Documentación
 
 | Nota | Para qué sirve |
 | --- | --- |
 | [[context]] | Traspaso técnico completo: arquitectura, API, reglas, trampas. **Empezar aquí.** |
+| [[docs/OPERACION_ACTUAL\|Cambios recientes y verificación]] | Implementación, migraciones y pruebas manuales de los flujos incorporados en noviembre. |
 | [[README]] | Guía humana: instalación, fases, pruebas, seguridad. |
 | [[deploy/README]] | Despliegue en VPS Ubuntu 24.04 (OpenCloud), Nginx, Gunicorn, SSL y backups. |
 | [[UI_CONTRACT]] | Contrato de UI y API: ids estables, `data-*`, endpoints, roles. |
@@ -68,13 +79,12 @@ y `superadministrador`. El detalle técnico vive en [[context]] §1, §7, §8.14
 
 ## Arranque rápido
 
+Desde la raíz del repositorio, con `.venv` y `.env` de desarrollo configurados
+según [[README#3. Instalación rápida|Instalación rápida]]. Si ya tienes una
+base local preparada, basta con iniciar Flask. Para una base local nueva o un
+reinicio deliberado con datos de prueba, sigue [[README_DB|la guía de PostgreSQL]].
+
 ```powershell
-cd C:\Users\jhoan\Desktop\Monster_sistema\proyecto-crud
-
-# 1. Base de datos y datos demo (DESTRUCTIVO: recrea las tablas)
-.\.venv\Scripts\python.exe backend\db\init_db.py
-
-# 2. Servidor de desarrollo
 .\.venv\Scripts\python.exe backend\python\app.py
 ```
 
@@ -104,6 +114,7 @@ con `backend/db/create_admin.py` (ver `deploy/README.md`).
 | Compras de usados | `/compras-usados` | `purchases.html` |
 | Proveedores | `/proveedores` | `suppliers.html` |
 | Deudas | `/deudas` | `debts.html` |
+| Garantías | `/garantias` | `warranties.html` |
 | Etiquetas | `/etiquetas` | `labels.html` |
 | Mantenimientos | `/mantenimientos` | `maintenance.html` |
 | Técnicos | `/tecnicos` | `technicians.html` |
@@ -124,10 +135,12 @@ con `backend/db/create_admin.py` (ver `deploy/README.md`).
 ```text
 proyecto-crud\
 ├─ backend\
-│  ├─ python\        app.py, rutas, servicios, modelos
+│  ├─ python\        app.py, servicios, modelos y utilidades
+│  ├─ routes\        Blueprints de la API
+│  ├─ templates\     comprobantes, tickets y facturas HTML
 │  └─ db\            schema.sql, init_db.py, seed
 ├─ frontend\
-│  ├─ html\          22 páginas
+│  ├─ html\          24 páginas
 │  ├─ css\           styles.css (base) + theme.css (rediseño)
 │  ├─ js\            app.js, shell.js y un archivo por página
 │  ├─ fonts\         Bricolage Grotesque y Poppins 800 autoalojadas
@@ -156,8 +169,8 @@ Resumen; el detalle está en [[context]] §10.4.
 
 ## Bóveda
 
-La bóveda **es** la carpeta del proyecto: lo que se edita en Obsidian es el
-archivo real, sin copias ni exportaciones.
+Abre la carpeta del proyecto como bóveda en Obsidian. Las notas son archivos
+Markdown del repositorio y la configuración de `.obsidian/` es local.
 
 - `.venv/`, `__pycache__/`, `node_modules/`, `*.pyc` y `*.log` quedan excluidos
   de la búsqueda y del grafo.

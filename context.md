@@ -5,6 +5,7 @@ tags:
   - tecnico
 aliases:
   - Contexto
+updated: 2026-11-19
 ---
 
 # MONSTER — Contexto completo del proyecto
@@ -12,12 +13,13 @@ aliases:
 > Documento de traspaso para cualquier persona o IA que necesite entender,
 > ejecutar o modificar el proyecto sin releer todo el código.
 >
-> Última actualización: **5 de noviembre de 2026** · Estado: **Fase 7 completada
-> + Garantías + Módulo de Proveedores + Deudas con desglose de acreedores +
-> separación estricta Clientes vs Proveedores**
-> (app en producción con HTTPS en `https://monsterpos.xyz`, Gunicorn + Nginx +
-> PostgreSQL, base limpia sin datos demo). Ver §8.3, §8.6, §8.14, §8.15, §8.16, §9.6, §9.9,
-> §13.10 y §18.
+> Revisión del repositorio: **19 de noviembre de 2026**. La rama `main` está
+> publicada en GitLab. El código versionado incluye retoma en el POS, proveedor
+> por equipo, garantías de ventas previas al sistema y abonos a deudas del negocio.
+> [[docs/OPERACION_ACTUAL|Cambios recientes y verificación]] conecta cada flujo
+> con su implementación y su migración. Para el servidor, consultar
+> [[deploy/README|Guía de despliegue]] y el historial de §18. El estado del VPS
+> y de su base de datos quedó pendiente de verificación en esta revisión.
 
 ---
 
@@ -116,7 +118,7 @@ reclamo. La cobertura es **365 días** por defecto, editable en Configuración.
 Acceso: `superadministrador`, `administrador` y `vendedor`; el vendedor no ve
 costos de compra. Ver §8.15, §9.18, §11.5 y §18.10.
 
-No hay repositorio Git inicializado. Todos los archivos están en disco.
+El código y las notas de la bóveda se versionan juntos en GitLab. Ver §2.6.
 
 ---
 
@@ -139,7 +141,7 @@ Todos los comandos de esta guía se ejecutan **desde la raíz del proyecto**.
 | Entorno virtual | `.venv\` |
 | Backend | Flask 3.0.3 + SQLAlchemy 2.0.36 + psycopg2-binary 2.9.10 + ReportLab 4.2.5 |
 | Frontend | HTML + CSS + JavaScript vanilla + SweetAlert2 |
-| Plantillas | Jinja2 solo para el ticket térmico (`backend/templates/receipt.html`) |
+| Plantillas | Jinja2 para el comprobante de venta, el ticket de garantía y la factura de mantenimiento (`backend/templates/`) |
 | PDF | Factura A4 generada con ReportLab (`services/invoice_service.py`) |
 
 ### 2.1 Instalación desde cero
@@ -233,9 +235,13 @@ con `backend/db/create_admin.py`; la tabla anterior no aplica en producción.
 
 ### 2.5 Comandos de producción (servidor Ubuntu)
 
+Para una instalación nueva, confirmar que `DATABASE_URL` apunta a una base
+vacía antes de ejecutar `init_db.py --production`. Para actualizar una base
+en uso, seguir el flujo de migraciones de §7.4.
+
 ```bash
 cd /srv/monster
-.venv/bin/python backend/db/init_db.py --production   # esquema vacío, sin seed
+.venv/bin/python backend/db/init_db.py --production   # recrea tablas, sin seed
 .venv/bin/python backend/db/create_admin.py           # crea tienda + administrador
 sudo systemctl restart monster
 sudo journalctl -u monster -n 50 --no-pager
@@ -244,6 +250,27 @@ sudo journalctl -u monster -n 50 --no-pager
 `create_admin.py` lee `ADMIN_*` y `STORE_*` del entorno o pregunta la contraseña
 de forma interactiva. Nunca imprime la contraseña. El flujo completo de
 servidor está en §18 y en `deploy/README.md`.
+
+### 2.6 Repositorio GitLab y bóveda
+
+El remoto `origin` es [MonsterPos en GitLab](https://gitlab.com/jhoansebastianc680/monsterpos).
+El primer commit del proyecto (`fe18ea8`) y el commit inicial remoto
+(`9d3cdfd`) se integraron en `87c9ae4`, que quedó publicado en `main`.
+En Obsidian, abrir la raíz del clon como bóveda y entrar por [[MONSTER]].
+
+```powershell
+git status -sb
+git fetch origin
+git log --oneline --left-right main...origin/main
+```
+
+Si el remoto solo está adelantado y el árbol está limpio, actualizar con
+`git pull --ff-only`. Si ambos lados tienen commits propios, revisar el log y
+decidir cómo integrarlos antes de enviar cambios. Revisar `git diff --cached`
+antes de confirmar un commit. `.gitignore` excluye `.env`, `.venv/`,
+`.obsidian/`, `backups/`, `scratch/`, `exports/` y `monster_update.tar.gz`.
+El push publica código y documentación. El proceso de despliegue del VPS
+está en [[deploy/README|Guía de despliegue]].
 
 ---
 
@@ -684,8 +711,10 @@ usuario. Los conteos de esta tabla son solo de desarrollo y pruebas.
 
 ### 7.4 Migraciones
 
-`init_db.py` es destructivo y se usa para instalaciones nuevas o reinicios.
-Para bases existentes, aplicar los SQL de `backend/db/migrations/` una sola vez:
+`init_db.py` elimina y recrea tablas cuando ejecuta `schema.sql`, también con
+`--production`. Reservarlo para bases nuevas o reinicios deliberados. En una
+base existente, identificar qué migraciones faltan, respaldar y aplicar solo
+los cambios necesarios según sus dependencias. La lista siguiente es histórica.
 
 ```powershell
 psql -U monster_user -d monster_db -f backend\db\migrations\20261027_add_repair_pending.sql
@@ -699,8 +728,8 @@ psql -U monster_user -d monster_db -f backend\db\migrations\20261102_add_sale_ta
 psql -U monster_user -d monster_db -f backend\db\migrations\20261105_add_people_supplier_customer_flags.sql
 ```
 
-En el servidor se aplican con el helper, que parte el archivo por `;` y omite
-las líneas de comentario (un `--` dentro de un string rompe el split):
+El helper omite líneas completas de comentario y divide el SQL por cada punto
+y coma. Sirve para sentencias simples como las del ejemplo.
 
 ```bash
 cd /srv/monster && sudo -u monster env \
@@ -710,8 +739,13 @@ cd /srv/monster && sudo -u monster env \
   backend/db/migrations/20261102_add_warranties.sql
 ```
 
-Todas las migraciones usan `IF NOT EXISTS` o `DROP ... IF EXISTS` antes de
-crear, así que son seguras de reintentar.
+Para bloques `DO $$` o archivos con transacciones propias, ejecutar el archivo
+completo con `psql -v ON_ERROR_STOP=1 -f <archivo.sql>` contra la base prevista.
+`20261107_business_expenses_and_debts.sql` usa `DO $$` y
+`20261110_warranty_pre_system_and_repair_type.sql` maneja `BEGIN` y `COMMIT`.
+Revisar también los `UPDATE` y los `CHECK` que cada archivo vuelve a crear.
+Las migraciones que modifican datos o redefinen restricciones requieren validar
+su efecto antes de reaplicarlas. Ver [[docs/OPERACION_ACTUAL#Migraciones de noviembre]].
 
 `20261101_device_internal_codes.sql` hace dos cambios de restricción:
 
@@ -902,8 +936,9 @@ Detalle de la identidad de equipos (`services/device_identity.py`):
 
 ### 8.6 Ventas
 
-- El servidor calcula precios, descuentos y totales; el navegador solo envía
-  ítems, cantidades y descuentos.
+- El servidor calcula precios, descuentos y totales a partir del carrito y los
+  datos de pago. Si se recibe un equipo usado, el POS envía `trade_in`. Ver
+  [[docs/OPERACION_ACTUAL#Retoma en el POS|retoma y efecto en caja]].
 - Venta de equipo serializado:
   - Debe estar `en_stock` en la tienda de la venta.
   - Exige comprador registrado.
@@ -1097,10 +1132,10 @@ Reglas:
 - **Quién:** permiso `warranties` (superadministrador, administrador y
   vendedor). El vendedor puede radicar, imprimir el ticket y hacer el cambio;
   el cambio de estado y la anulación también le pertenecen.
-- **Origen válido:** solo un equipo **vendido en esta tienda dentro de una
-  venta `completada`**. `warranty_service._find_sale` busca la línea de venta
-  del `device_id`; si el equipo no está en `vendido` o no tiene venta, la
-  radicación se rechaza con `409`.
+- **Venta registrada:** `warranty_service._find_sale` busca la línea del
+  equipo vendido en una venta `completada` de la tienda. Para una venta previa
+  a MONSTER, el flujo `is_pre_system` permite radicar con `sale_id` vacío.
+  Ver [[docs/OPERACION_ACTUAL#Garantías de ventas anteriores al sistema]].
 - **Vigencia:** `settings.warranty_days` de la tienda (o global), y si no hay
   fila, `Config.WARRANTY_DAYS` del `.env` → **365 días por defecto**. Se cuenta
   desde la fecha local de la venta (`_local_date` con la zona de la tienda), así
@@ -2858,8 +2893,8 @@ reprodujeron y se arreglaron con `assets 20261103c` (§8.20, §8.25).
     No son la fuente de verdad.
 26. **Windows/PowerShell:** usar rutas con `.\.venv\Scripts\python.exe` y
     comillas si hay espacios. Evitar `&&`; usar comandos separados.
-27. **Sin Git:** no hay historial. Antes de cambios grandes, hacer copia de
-    seguridad de los archivos que se van a tocar.
+27. **Git y respaldos:** usar el historial para revisar cambios de código.
+    Respaldar PostgreSQL antes de migraciones o cambios de datos. Ver §2.6 y §7.4.
 28. **El total visible no se calcula con la función de validación.** En compras
     de usados, `updateTotal()` reutilizaba `collectItems()`, que descarta los
     equipos sin IMEI, marca o modelo; como esos campos se llenan después del
@@ -3106,6 +3141,7 @@ reprodujeron y se arreglaron con `assets 20261103c` (§8.20, §8.25).
 | [[MONSTER]] | Índice de la bóveda: estado, rutas, arranque y convenciones. |
 | [[README]] | Guía humana: instalación, fases, pruebas, seguridad. |
 | [[context]] | Este traspaso técnico para IA. |
+| [[docs/OPERACION_ACTUAL\|Cambios recientes y verificación]] | Implementación de retoma, proveedor por equipo, garantías históricas, Plante y migraciones de noviembre. |
 | [[UI_CONTRACT\|docs/UI_CONTRACT.md]] | Contrato de API, roles, ids del DOM y `data-*`. |
 | [[PHASE1_TESTS\|docs/PHASE1_TESTS.md]] | Checklist Fase 1. |
 | [[PHASE2_TESTS\|docs/PHASE2_TESTS.md]] | Checklist Fase 2. |
@@ -3129,7 +3165,7 @@ UTF-8 sin BOM y con saltos de línea LF.
 1. Leer este `context.md` y `docs/UI_CONTRACT.md`.
 2. Identificar el módulo y su servicio/ruta/JS.
 3. Verificar permisos y alcance de tienda.
-4. Hacer copia de seguridad si el cambio es grande (no hay Git).
+4. Revisar `git status -sb` y proteger los cambios locales. Si se modificará una base existente, verificar el respaldo antes de migrar.
 5. Implementar backend primero; probar con `curl`/PowerShell.
 6. Implementar frontend respetando ids y `data-*`.
 7. Subir `?v=` y `sw.js VERSION` si se tocó CSS/JS.
@@ -4095,7 +4131,7 @@ flowchart TD
 
 ---
 
-## 18.23 Escáner de Códigos de Barras / IMEI con Cámara Móvil y Optimización UI/UX Móvil (Nov 2026)
+### 18.24 Escáner de Códigos de Barras / IMEI con Cámara Móvil y Optimización UI/UX Móvil (Nov 2026)
 
 1. **Módulo universal `camera-scanner.js` (`/js/camera-scanner.js`)**:
    - Integrado con la API global `App.openCameraScanner(callback, options)`.
@@ -4120,7 +4156,9 @@ flowchart TD
    - Acceso flotante al carrito en Punto de Venta móvil con desplazamiento suave (`scrollIntoView`).
    - Cuadrícula responsiva de 8 tarjetas y botones de acción en el Plante de `/inventario`.
    - Modales `SweetAlert2` adaptados a pantallas táctiles pequeñas con acciones verticales accesibles y formularios en columna única.
-   - Soporte offline garantizado con Service Worker (`sw.js`) en versión `monster-20261105e`.
+   - El service worker precarga el escáner y ZXing. La versión inicial fue
+     `monster-20261105e`. En la revisión del 19 de noviembre, `frontend/sw.js`
+     declara `monster-20261116a`.
 
 ---
 

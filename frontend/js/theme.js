@@ -10,11 +10,11 @@
 
   var STORAGE_KEY = 'monster-theme';
   var THEMES = [
-    { id: 'monster', label: 'Monster', hint: 'Rojo de la marca', swatch: '#d91f2f', bar: '#ffffff' },
-    { id: 'verde', label: 'Verde', hint: 'Acento verde', swatch: '#15803d', bar: '#ffffff' },
-    { id: 'rosado', label: 'Rosado', hint: 'Acento rosado', swatch: '#d6246e', bar: '#ffffff' },
-    { id: 'amarillo', label: 'Amarillo', hint: 'Amarillo del logo', swatch: '#f5e400', bar: '#ffffff' },
-    { id: 'gris', label: 'Gris formal', hint: 'Sobrio, sin color', swatch: '#374151', bar: '#ffffff' },
+    { id: 'monster', label: 'Monster', hint: 'Rojo, barra negra', swatch: '#d91f2f', bar: '#0a0a0b' },
+    { id: 'verde', label: 'Verde', hint: 'Menú verde bosque', swatch: '#15803d', bar: '#ffffff' },
+    { id: 'rosado', label: 'Rosado', hint: 'Suave y redondeado', swatch: '#d6246e', bar: '#fff7fa' },
+    { id: 'amarillo', label: 'Amarillo', hint: 'Negro y amarillo', swatch: '#f5e400', bar: '#0a0a0b' },
+    { id: 'gris', label: 'Gris formal', hint: 'Pizarra, esquinas rectas', swatch: '#374151', bar: '#1f2937' },
     { id: 'oscuro', label: 'Oscuro', hint: 'Fondo negro', swatch: '#18181a', bar: '#18181a' }
   ];
 

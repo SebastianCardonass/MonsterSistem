@@ -2437,3 +2437,381 @@ html[data-theme="gris"] .nav-link.is-active,
 html[data-theme="oscuro"] .nav-link.is-active {
   background: var(--surface-3);
 }
+
+/* ==========================================================================
+   Carácter de cada tema: barra superior, menú lateral, fondo, cifras y forma.
+   Todo sale de estos tokens; el tema solo cambia sus valores.
+   ========================================================================== */
+:root {
+  --topbar-bg: var(--surface);
+  --topbar-ink: var(--ink);
+  --topbar-muted: var(--muted);
+  --topbar-line: var(--line);
+  --topbar-hover: var(--surface-3);
+  --topbar-field: var(--surface-2);
+
+  --shell-bg: var(--surface);
+  --shell-ink: var(--ink-soft);
+  --shell-strong: var(--ink);
+  --shell-muted: var(--muted-light);
+  --shell-line: var(--line);
+  --shell-hover: var(--surface-3);
+  --shell-active-bg: var(--red-soft);
+  --shell-active-ink: var(--ink);
+  --shell-active-icon: var(--accent-ink);
+  --shell-mark: var(--red);
+  --shell-card: var(--surface-2);
+
+  --stat-accent: transparent;
+  --btn-radius: var(--radius-sm);
+  --title-ink: var(--ink);
+}
+
+/* Barra superior */
+.topbar {
+  background: var(--topbar-bg);
+  border-bottom-color: var(--topbar-line);
+  color: var(--topbar-ink);
+}
+
+.topbar .brand,
+.topbar .brand-text {
+  color: var(--topbar-ink);
+}
+
+.topbar .brand-text small {
+  background: var(--topbar-hover);
+  color: var(--topbar-muted);
+}
+
+.topbar .icon-btn {
+  color: var(--topbar-ink);
+}
+
+.topbar .icon-btn:hover {
+  background: var(--topbar-hover);
+  color: var(--topbar-ink);
+}
+
+.topbar .alerts-badge {
+  border-color: var(--topbar-bg);
+}
+
+.topbar .user-chip-text strong {
+  color: var(--topbar-ink);
+}
+
+.topbar .user-chip-text small {
+  color: var(--topbar-muted);
+}
+
+.topbar .avatar {
+  border-color: var(--topbar-line);
+  background: var(--topbar-hover);
+  color: var(--topbar-ink);
+}
+
+.topbar .btn-ghost,
+.topbar .btn-ghost:hover {
+  border-color: var(--topbar-line);
+  background: transparent;
+  color: var(--topbar-ink);
+}
+
+.topbar .btn-ghost:hover {
+  background: var(--topbar-hover);
+}
+
+.topbar-search {
+  border-color: var(--topbar-line);
+  background: var(--topbar-field);
+  color: var(--topbar-muted);
+}
+
+.topbar-search:hover {
+  border-color: var(--topbar-muted);
+  background: var(--topbar-hover);
+  color: var(--topbar-ink);
+}
+
+.topbar .topbar-kbd {
+  border-color: var(--topbar-line);
+  background: transparent;
+  color: var(--topbar-muted);
+}
+
+/* Menú lateral */
+.sidebar {
+  background: var(--shell-bg);
+  border-right-color: var(--shell-line);
+  scrollbar-color: var(--shell-line) transparent;
+}
+
+.sidebar-store {
+  border-color: var(--shell-line);
+  background: var(--shell-card);
+}
+
+.sidebar-store .eyebrow,
+.nav-group-label,
+.sidebar-footer p,
+.sidebar-footer .muted {
+  color: var(--shell-muted);
+}
+
+.sidebar-store strong {
+  color: var(--shell-strong);
+}
+
+.nav-link {
+  color: var(--shell-ink);
+}
+
+.nav-link:hover {
+  background: var(--shell-hover);
+  color: var(--shell-strong);
+}
+
+.nav-link.is-active,
+html[data-theme] .nav-link.is-active {
+  background: var(--shell-active-bg);
+  color: var(--shell-active-ink);
+}
+
+.nav-link.is-active svg,
+html[data-theme] .nav-link.is-active svg {
+  color: var(--shell-active-icon);
+}
+
+.nav-link.is-active::after {
+  background: var(--shell-mark);
+}
+
+.sidebar-footer {
+  border-top-color: var(--shell-line);
+}
+
+.sidebar-footer .btn {
+  border-color: var(--shell-line);
+  background: transparent;
+  color: var(--shell-strong);
+}
+
+.sidebar-footer .btn:hover {
+  background: var(--shell-hover);
+  color: var(--shell-strong);
+}
+
+/* Cifras, títulos y forma de los botones */
+.stat-card {
+  border-top: 3px solid var(--stat-accent);
+}
+
+.page-head h1 {
+  color: var(--title-ink);
+}
+
+.btn,
+.tabs,
+.tab {
+  border-radius: var(--btn-radius);
+}
+
+.tabs {
+  border-radius: calc(var(--btn-radius) + 3px);
+}
+
+/* --------------------------------------------------------------------------
+   Monster: el bisel negro de la marca solo en la barra superior.
+   -------------------------------------------------------------------------- */
+html:not([data-theme]) {
+  --topbar-bg: #0a0a0b;
+  --topbar-ink: #ffffff;
+  --topbar-muted: rgba(255, 255, 255, 0.55);
+  --topbar-line: rgba(255, 255, 255, 0.12);
+  --topbar-hover: rgba(255, 255, 255, 0.08);
+  --topbar-field: rgba(255, 255, 255, 0.06);
+  --stat-accent: var(--red);
+}
+
+html:not([data-theme]) .topbar .brand-mark {
+  box-shadow: inset 0 0 0 1.5px var(--yellow);
+}
+
+/* --------------------------------------------------------------------------
+   Verde: menú lateral verde bosque, fondo menta.
+   -------------------------------------------------------------------------- */
+html[data-theme="verde"] {
+  --bg: #eef4ef;
+  --surface-2: #f6faf7;
+  --surface-3: #e7efe9;
+  --line: #dbe6de;
+  --line-strong: #c4d4c8;
+
+  --shell-bg: #0f3b29;
+  --shell-ink: rgba(255, 255, 255, 0.78);
+  --shell-strong: #ffffff;
+  --shell-muted: rgba(255, 255, 255, 0.5);
+  --shell-line: rgba(255, 255, 255, 0.12);
+  --shell-hover: rgba(255, 255, 255, 0.08);
+  --shell-active-bg: rgba(134, 239, 172, 0.16);
+  --shell-active-ink: #ffffff;
+  --shell-active-icon: #86efac;
+  --shell-mark: #86efac;
+  --shell-card: rgba(255, 255, 255, 0.06);
+
+  --stat-accent: #22a05a;
+  --title-ink: #0f3b29;
+  --btn-radius: 10px;
+  --radius: 14px;
+}
+
+/* --------------------------------------------------------------------------
+   Rosado: todo suave y redondeado, botones en píldora.
+   -------------------------------------------------------------------------- */
+html[data-theme="rosado"] {
+  --bg: #fbf1f5;
+  --surface-2: #fef8fa;
+  --surface-3: #f9e8ef;
+  --line: #f1dde6;
+  --line-strong: #e6c7d4;
+
+  --topbar-bg: #fff7fa;
+  --topbar-line: #f1dde6;
+  --topbar-hover: #f9e8ef;
+  --topbar-field: #ffffff;
+
+  --shell-bg: #fde9f1;
+  --shell-ink: #6b3a50;
+  --shell-strong: #4a1d31;
+  --shell-muted: #b07a92;
+  --shell-line: #f3cfde;
+  --shell-hover: #fbdbe8;
+  --shell-active-bg: #d6246e;
+  --shell-active-ink: #ffffff;
+  --shell-active-icon: #ffffff;
+  --shell-mark: transparent;
+  --shell-card: #fff6fa;
+
+  --stat-accent: #f472b6;
+  --title-ink: #8f1748;
+  --btn-radius: 999px;
+  --radius: 18px;
+  --radius-sm: 12px;
+}
+
+html[data-theme="rosado"] .nav-link {
+  border-radius: 999px;
+}
+
+/* --------------------------------------------------------------------------
+   Amarillo: el bisel completo de la marca, negro con amarillo.
+   -------------------------------------------------------------------------- */
+html[data-theme="amarillo"] {
+  --bg: #f6f4e8;
+  --topbar-bg: #0a0a0b;
+  --topbar-ink: #ffffff;
+  --topbar-muted: rgba(255, 255, 255, 0.55);
+  --topbar-line: rgba(255, 255, 255, 0.12);
+  --topbar-hover: rgba(255, 255, 255, 0.08);
+  --topbar-field: rgba(255, 255, 255, 0.06);
+
+  --shell-bg: #0a0a0b;
+  --shell-ink: rgba(255, 255, 255, 0.74);
+  --shell-strong: #ffffff;
+  --shell-muted: rgba(255, 255, 255, 0.45);
+  --shell-line: rgba(255, 255, 255, 0.1);
+  --shell-hover: rgba(255, 255, 255, 0.07);
+  --shell-active-bg: #f5e400;
+  --shell-active-ink: #0a0a0b;
+  --shell-active-icon: #0a0a0b;
+  --shell-mark: transparent;
+  --shell-card: rgba(255, 255, 255, 0.05);
+
+  --stat-accent: #f5e400;
+}
+
+html[data-theme="amarillo"] .topbar {
+  box-shadow: inset 0 -2px 0 #f5e400;
+}
+
+html[data-theme="amarillo"] .topbar .brand-text {
+  color: #f5e400;
+}
+
+html[data-theme="amarillo"] .topbar .brand-mark {
+  box-shadow: inset 0 0 0 1.5px #f5e400;
+}
+
+/* --------------------------------------------------------------------------
+   Gris formal: pizarra oscura, esquinas rectas, sin adornos.
+   -------------------------------------------------------------------------- */
+html[data-theme="gris"] {
+  --topbar-bg: #1f2937;
+  --topbar-ink: #ffffff;
+  --topbar-muted: rgba(255, 255, 255, 0.6);
+  --topbar-line: #374151;
+  --topbar-hover: rgba(255, 255, 255, 0.08);
+  --topbar-field: rgba(255, 255, 255, 0.06);
+
+  --shell-bg: #111827;
+  --shell-ink: #cbd5e1;
+  --shell-strong: #ffffff;
+  --shell-muted: #6b7280;
+  --shell-line: #1f2937;
+  --shell-hover: #1f2937;
+  --shell-active-bg: #374151;
+  --shell-active-ink: #ffffff;
+  --shell-active-icon: #ffffff;
+  --shell-mark: #9ca3af;
+  --shell-card: #1f2937;
+
+  --stat-accent: #4b5563;
+  --title-ink: #111827;
+  --btn-radius: 4px;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-xs: 3px;
+}
+
+html[data-theme="gris"] .badge {
+  border-radius: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Oscuro: superficies en capas, menú un escalón más hundido.
+   -------------------------------------------------------------------------- */
+html[data-theme="oscuro"] {
+  --topbar-bg: #141416;
+  --topbar-field: #1d1d20;
+  --shell-bg: #121214;
+  --shell-card: #1a1a1d;
+  --shell-active-bg: rgba(239, 68, 68, 0.14);
+  --shell-active-ink: #ffffff;
+  --stat-accent: #ef4444;
+}
+
+/* Los botones oscuros toman el tono profundo de su tema. */
+html[data-theme="verde"] .btn-dark,
+html[data-theme="verde"] .btn-secondary {
+  border-color: #0f3b29;
+  background: #0f3b29;
+}
+
+html[data-theme="rosado"] .btn-dark,
+html[data-theme="rosado"] .btn-secondary {
+  border-color: #8f1748;
+  background: #8f1748;
+}
+
+html[data-theme="gris"] .btn-dark,
+html[data-theme="gris"] .btn-secondary {
+  border-color: #1f2937;
+  background: #1f2937;
+}
+
+html[data-theme="verde"] .btn-dark:hover,
+html[data-theme="rosado"] .btn-dark:hover,
+html[data-theme="gris"] .btn-dark:hover {
+  filter: brightness(1.15);
+}

@@ -1753,6 +1753,9 @@
     });
 
     // Pestaña de Proveedores: formulario y búsqueda
+    // El CSP bloquea onsubmit en línea: Enter no debe recargar la página.
+    const supplierForm = el('supplier-form');
+    if (supplierForm) supplierForm.addEventListener('submit', function (event) { event.preventDefault(); });
     el('btn-open-supplier-form').addEventListener('click', function () {
       openSupplierForm(null);
     });

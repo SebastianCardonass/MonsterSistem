@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0b">
+  <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="MONSTER">
   <meta name="format-detection" content="telephone=no">
   <title>Proveedores · MONSTER</title>
@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/css/SweetAlert.css">
   <link rel="stylesheet" href="/css/styles.css?v=20261105j">
   <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+  <link rel="stylesheet" href="/css/ui.css?v=20271217a">
   <style>
     .supplier-grid {
       display: grid;
@@ -178,7 +179,7 @@
       </nav>
       <div class="sidebar-footer">
         <p class="muted xs">Monster · Colombia</p>
-        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+        <p class="muted xs">Versión 0.7</p>
       </div>
     </aside>
     <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
@@ -229,7 +230,7 @@
           <button class="btn btn-ghost btn-sm" id="btn-cancel-supplier-top" type="button">Cancelar</button>
         </div>
 
-        <form id="supplier-form" class="purchase-form" onsubmit="return false;">
+        <form id="supplier-form" class="purchase-form">
           <input type="hidden" id="sup-id">
           <div class="form-grid">
             <div class="form-group">
@@ -302,7 +303,7 @@
   <script src="/js/app.js?v=20261105e" defer></script>
   <script src="/js/shell.js?v=20261105b" defer></script>
   <script src="/js/alerts.js?v=20261105a" defer></script>
-  <script src="/js/suppliers.js?v=20261105b" defer></script>
+  <script src="/js/suppliers.js?v=20271217a" defer></script>
   <script src="/js/pwa.js?v=20261105a" defer></script>
 </body>
 </html>

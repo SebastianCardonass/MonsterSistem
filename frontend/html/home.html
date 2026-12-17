@@ -1,14 +1,14 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0b">
+  <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="MONSTER">
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Panel de administración de MONSTER">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/css/SweetAlert.css">
   <link rel="stylesheet" href="/css/styles.css?v=20261105j">
   <link rel="stylesheet" href="/css/theme.css?v=20261105j">
+  <link rel="stylesheet" href="/css/ui.css?v=20271217a">
 </head>
 <body>
   <div class="app-shell">
@@ -75,7 +76,7 @@
       </nav>
       <div class="sidebar-footer">
         <p class="muted xs">Monster · Colombia</p>
-        <p class="muted xs">v0.6 · Fase 6 de 6</p>
+        <p class="muted xs">Versión 0.7</p>
       </div>
     </aside>
     <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
@@ -92,26 +93,6 @@
           <a class="btn btn-primary" href="/ventas" data-permission="sales">Cobrar una venta</a>
         </div>
       </section>
-
-      <div class="status-strip" role="group" aria-label="Estado del sistema">
-        <div class="status-item">
-          <span class="status-key">Base de datos</span>
-          <span id="health-status" class="badge"><span class="status-dot"></span>Comprobando…</span>
-        </div>
-        <div class="status-item">
-          <span class="status-key">Motor</span>
-          <span id="health-database" class="status-value">—</span>
-        </div>
-        <div class="status-item">
-          <span class="status-key">Hora del servidor</span>
-          <span id="health-server-time" class="status-value">—</span>
-        </div>
-        <div class="status-item status-item-wide">
-          <span class="status-key">Versión</span>
-          <span id="health-version" class="status-value mono">—</span>
-        </div>
-        <button class="btn btn-ghost btn-sm" id="btn-health-refresh" type="button">Reintentar</button>
-      </div>
 
       <div class="home-columns">
         <article class="card">
@@ -346,20 +327,25 @@
         </div>
       </div>
 
-      <details class="card project-state" data-admin-only>
-        <summary>Estado del proyecto · Fase 6 de 6</summary>
-        <div class="project-state-body">
-          <div class="grid grid-2">
-            <div class="notice"><span><strong>Fase 1 · Lista</strong><br>Base de datos, login por rol, tiendas y usuarios.</span></div>
-            <div class="notice"><span><strong>Fase 2 · Entregada</strong><br>Categorías, catálogo, inventario, usados, etiquetas y escaneo.</span></div>
-            <div class="notice"><span><strong>Fase 3 · Entregada</strong><br>Punto de venta, comprobante imprimible, historial y anulaciones.</span></div>
-            <div class="notice"><span><strong>Fase 4 · Entregada</strong><br>Mantenimientos, técnicos, tipos de reparación, préstamos y alertas.</span></div>
-            <div class="notice"><span><strong>Fase 5 · Entregada</strong><br>Dashboard, caja, reportes y exportaciones CSV/Excel.</span></div>
-            <div class="notice"><span><strong>Fase 6 · Entregada</strong><br>PWA instalable, impresión 58/80 mm, configuración y pulido final.</span></div>
-          </div>
-          <p class="muted xs mt-2">El diseño es funcional a propósito. La lógica ya está separada en <span class="mono">/js</span> para conectar luego las pantallas de Stitch sin reescribirla.</p>
+      <div class="status-strip mt-3" role="group" aria-label="Estado del sistema">
+        <div class="status-item">
+          <span class="status-key">Base de datos</span>
+          <span id="health-status" class="badge"><span class="status-dot"></span>Comprobando…</span>
         </div>
-      </details>
+        <div class="status-item">
+          <span class="status-key">Motor</span>
+          <span id="health-database" class="status-value">—</span>
+        </div>
+        <div class="status-item">
+          <span class="status-key">Hora del servidor</span>
+          <span id="health-server-time" class="status-value">—</span>
+        </div>
+        <div class="status-item status-item-wide">
+          <span class="status-key">Versión</span>
+          <span id="health-version" class="status-value">—</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-health-refresh" type="button">Reintentar</button>
+      </div>
     </main>
   </div>
 

@@ -101,7 +101,7 @@
     toggleButton.addEventListener('click', function () {
       const visible = passwordInput.type === 'text';
       passwordInput.type = visible ? 'password' : 'text';
-      toggleButton.textContent = visible ? 'VER' : 'OCULTAR';
+      toggleButton.textContent = visible ? 'Ver' : 'Ocultar';
       toggleButton.setAttribute('aria-label', visible ? 'Mostrar contraseña' : 'Ocultar contraseña');
       passwordInput.focus();
     });

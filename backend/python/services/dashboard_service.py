@@ -25,6 +25,7 @@ from models import (
 from services import alert_service, cash_service
 from services.store_service import resolve_store_for_actor
 from utils.permissions import has_permission
+from utils.query import business_date_filters
 from utils.serializers import aware, serialize_store
 
 DEVICE_STATUS_LABELS = {
@@ -104,8 +105,7 @@ def get_dashboard(
 
     filters = [
         Sale.deleted_at.is_(None),
-        func.timezone(timezone_name, Sale.created_at).cast(Date) >= fetch_start,
-        func.timezone(timezone_name, Sale.created_at).cast(Date) <= today,
+        *business_date_filters(Sale.created_at, timezone_name, fetch_start, today),
     ]
     if scope_store is not None:
         filters.append(Sale.store_id == scope_store)

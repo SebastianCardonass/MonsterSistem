@@ -38,6 +38,7 @@ from models import (
 )
 from services.store_service import resolve_store_for_actor
 from utils.errors import ApiError
+from utils.query import business_date_filters
 from utils.serializers import aware, iso, serialize_store
 
 PAYMENT_LABELS = {
@@ -239,8 +240,7 @@ def sales_report(
 
     filters = [
         Sale.deleted_at.is_(None),
-        func.timezone(timezone_name, Sale.created_at).cast(Date) >= start,
-        func.timezone(timezone_name, Sale.created_at).cast(Date) <= end,
+        *business_date_filters(Sale.created_at, timezone_name, start, end),
     ]
     if scope_store is not None:
         filters.append(Sale.store_id == scope_store)
@@ -737,8 +737,7 @@ def purchases_report(
 
     filters = [
         Purchase.deleted_at.is_(None),
-        func.timezone(timezone_name, Purchase.created_at).cast(Date) >= start,
-        func.timezone(timezone_name, Purchase.created_at).cast(Date) <= end,
+        *business_date_filters(Purchase.created_at, timezone_name, start, end),
     ]
     if scope_store is not None:
         filters.append(Purchase.store_id == scope_store)
@@ -837,8 +836,7 @@ def maintenance_report(
     start, end, timezone_name, _ = _range(db, scope_store, date_from, date_to)
 
     filters = [
-        func.timezone(timezone_name, MaintenanceOrder.sent_at).cast(Date) >= start,
-        func.timezone(timezone_name, MaintenanceOrder.sent_at).cast(Date) <= end,
+        *business_date_filters(MaintenanceOrder.sent_at, timezone_name, start, end),
     ]
     if scope_store is not None:
         filters.append(MaintenanceOrder.store_id == scope_store)
@@ -947,8 +945,7 @@ def loans_report(
     start, end, timezone_name, _ = _range(db, scope_store, date_from, date_to)
 
     filters = [
-        func.timezone(timezone_name, Loan.loan_date).cast(Date) >= start,
-        func.timezone(timezone_name, Loan.loan_date).cast(Date) <= end,
+        *business_date_filters(Loan.loan_date, timezone_name, start, end),
     ]
     origin = aliased(Store)
     destination = aliased(Store)

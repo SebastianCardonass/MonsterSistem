@@ -205,15 +205,17 @@ def serialize_device_event(event: DeviceEvent) -> dict:
     }
 
 
-def serialize_device(db: Session, device: Device, *, include_events: bool = False) -> dict:
-    category = db.get(Category, device.category_id)
-    store = db.get(Store, device.store_id)
-    repair_type_name = None
+def serialize_device(
+    db: Session, device: Device, *, include_events: bool = False,
+    related: Optional[tuple[Optional[Category], Optional[Store], Optional[RepairType]]] = None,
+) -> dict:
     rt_id = getattr(device, "repair_type_id", None)
-    if rt_id:
-        rt = db.get(RepairType, rt_id)
-        if rt:
-            repair_type_name = rt.name
+    if related is None:
+        category = db.get(Category, device.category_id)
+        store = db.get(Store, device.store_id)
+        repair_type = db.get(RepairType, rt_id) if rt_id else None
+    else:
+        category, store, repair_type = related
     payload = {
         "id": device.id,
         "imei": device.imei,
@@ -234,7 +236,7 @@ def serialize_device(db: Session, device: Device, *, include_events: bool = Fals
         "status": device.status,
         "repair_pending": bool(device.repair_pending),
         "repair_type_id": rt_id,
-        "repair_type_name": repair_type_name,
+        "repair_type_name": repair_type.name if repair_type else None,
         "sim_type": device.sim_type,
         "debt_pending": bool(device.debt_pending),
         "supplier_id": getattr(device, "supplier_id", None),

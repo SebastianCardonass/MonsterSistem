@@ -12,6 +12,8 @@
     tradeIn: null,
     tab: 'all',
     query: '',
+    page: 1,
+    optionsRequest: 0,
     checkoutBusy: false,
   };
 
@@ -78,54 +80,29 @@
     return parts.join(' · ');
   }
 
-  function matchesQuery(text) {
-    if (!local.query) return true;
-    return String(text || '').toLowerCase().indexOf(local.query) !== -1;
-  }
-
-  function filteredEntries() {
-    const entries = [];
-    if (local.tab === 'all' || local.tab === 'device') {
-      local.devices.forEach(function (device) {
-        const haystack = [device.title, device.imei, device.color, device.brand, device.model].join(' ');
-        if (matchesQuery(haystack)) entries.push({ kind: 'device', item: device });
-      });
-    }
-    if (local.tab === 'all' || local.tab === 'product') {
-      local.products.forEach(function (product) {
-        const haystack = [
-          product.name, product.title, product.brand, product.sku,
-          product.barcode, product.category_name,
-        ].join(' ');
-        if (matchesQuery(haystack)) entries.push({ kind: 'product', item: product });
-      });
-    }
-    return entries;
-  }
-
   function renderResults() {
     const container = el('pos-results');
     if (!container) return;
-    const entries = filteredEntries();
+    const entries = local.devices.concat(local.products);
     if (!entries.length) {
       container.innerHTML = '<p class="result-empty">Sin coincidencias en esta tienda. Revisa el filtro o escanea otro código.</p>';
       return;
     }
-    container.innerHTML = entries.map(function (entry) {
-      const item = entry.item;
+    container.innerHTML = entries.map(function (item) {
+      const kind = item.type;
       const inCart = local.cart.some(function (row) {
-        return row.key === itemKey(entry.kind, item.id);
+        return row.key === itemKey(kind, item.id);
       });
-      const badge = entry.kind === 'device'
+      const badge = kind === 'device'
         ? '<span class="badge badge-en_stock">En stock</span>'
         : '<span class="badge badge-info">' + item.stock + ' disp.</span>';
       return [
         '<button class="pos-item' + (inCart ? ' is-in-cart' : '') + '" type="button"',
-        ' data-kind="' + entry.kind + '" data-id="' + item.id + '">',
+        ' data-kind="' + kind + '" data-id="' + item.id + '">',
         '<span class="pos-item-main">',
         '<strong>' + App.escapeHtml(item.title) + '</strong>',
         '<span class="cell-muted">' + App.escapeHtml(
-          entry.kind === 'device' ? deviceSubtitle(item) : productSubtitle(item)
+          kind === 'device' ? deviceSubtitle(item) : productSubtitle(item)
         ) + '</span>',
         '</span>',
         '<span class="pos-item-side">',
@@ -137,38 +114,42 @@
     }).join('');
   }
 
-  function renderAvailable() {
-    setText('pos-available', local.products.length + ' productos · ' + local.devices.length + ' equipos');
-    setText('pos-store-label', local.storeName || '—');
-  }
-
-  async function loadOptions() {
-    if (!storeId()) {
-      local.products = [];
-      local.devices = [];
-      local.storeName = null;
-      renderAvailable();
-      renderResults();
+  async function loadOptions(page = 1) {
+    const store = storeId();
+    const query = local.query;
+    const request = ++local.optionsRequest;
+    const current = () => request === local.optionsRequest && store === storeId() && query === local.query;
+    const list = el('pos-results');
+    const pagination = el('pos-pagination');
+    pagination.hidden = true;
+    if (!store) {
+      list.innerHTML = '<p class="result-empty">Selecciona una tienda para vender.</p>';
+      setText('pos-store-label', '—');
+      setText('pos-available', '—');
+      list.removeAttribute('aria-busy');
       return;
     }
-    const data = await App.api(App.withStoreQuery('/api/sales/options'));
-    local.products = Array.isArray(data.products) ? data.products : [];
-    local.devices = Array.isArray(data.devices) ? data.devices : [];
-    local.storeName = data.store_name || null;
-    renderAvailable();
-    renderResults();
-  }
-
-  function findDevice(id) {
-    return local.devices.find(function (device) {
-      return Number(device.id) === Number(id);
-    });
-  }
-
-  function findProduct(id) {
-    return local.products.find(function (product) {
-      return Number(product.id) === Number(id);
-    });
+    const params = new URLSearchParams({ store_id: store, kind: local.tab, page: page, page_size: 30 });
+    if (query) params.set('search', query);
+    list.setAttribute('aria-busy', 'true');
+    try {
+      const data = await App.api('/api/sales/options?' + params.toString());
+      if (!current()) return;
+      local.products = data.products;
+      local.devices = data.devices;
+      local.page = data.page;
+      setText('pos-available', data.product_count + ' productos · ' + data.device_count + ' equipos');
+      setText('pos-store-label', data.store_name || '—');
+      setText('pos-page', 'Página ' + local.page);
+      el('pos-prev').disabled = local.page <= 1;
+      el('pos-next').disabled = !data.has_more;
+      pagination.hidden = local.page <= 1 && !data.has_more;
+      renderResults();
+    } catch (error) {
+      if (current()) throw error;
+    } finally {
+      if (current()) list.removeAttribute('aria-busy');
+    }
   }
 
   function addDevice(device) {
@@ -221,22 +202,9 @@
     }
   }
 
-  function addEntry(kind, id) {
-    if (kind === 'device') {
-      const device = findDevice(id);
-      if (!device) {
-        App.toast('El equipo ya no está disponible. Actualiza el catálogo.', 'warning');
-        return;
-      }
-      addDevice(device);
-    } else {
-      const product = findProduct(id);
-      if (!product) {
-        App.toast('El producto ya no está disponible. Actualiza el catálogo.', 'warning');
-        return;
-      }
-      addProduct(product, 1);
-    }
+  function addEntry(kind, item) {
+    if (kind === 'device') addDevice(item);
+    else addProduct(item, 1);
     renderResults();
     renderCart();
   }
@@ -247,7 +215,8 @@
   function scanCode(code) {
     const value = String(code || '').trim();
     if (!value) return Promise.resolve();
-    if (!storeId()) {
+    const store = storeId();
+    if (!store) {
       return App.fire({
         icon: 'info',
         title: 'Selecciona una tienda',
@@ -257,7 +226,8 @@
     return App.api(
       App.withStoreQuery('/api/sales/scan?code=' + encodeURIComponent(value))
     ).then(function (data) {
-      addEntry(data.type, data.item.id);
+      if (store !== storeId()) return;
+      addEntry(data.type, data.item);
       App.focusScanner('#pos-scan');
     }).catch(function (error) {
       App.showError(error).then(function () {
@@ -1424,13 +1394,16 @@
     const banner = el('cash-warning');
     const button = el('btn-checkout');
     if (!banner) return;
-    if (!storeId()) {
+    const store = storeId();
+    if (!store) {
       banner.hidden = true;
       if (button) button.disabled = false;
       return;
     }
     try {
-      const status = await App.api('/api/cash/status?store_id=' + storeId());
+      if (button) button.disabled = true;
+      const status = await App.api('/api/cash/status?store_id=' + store);
+      if (store !== storeId()) return;
       const blocked = !status.is_open;
       banner.textContent = blocked
         ? 'La caja de ' + (status.store_name || 'esta tienda') +
@@ -1439,6 +1412,7 @@
       banner.hidden = !blocked;
       if (button) button.disabled = blocked;
     } catch (error) {
+      if (store !== storeId()) return;
       banner.hidden = true;
       if (button) button.disabled = false;
     }
@@ -1559,7 +1533,9 @@
       renderSelectedBuyer();
       renderTradeIn();
       clearCart(true);
-      await loadOptions();
+      loadOptions().catch(function (error) {
+        console.warn('No se pudo actualizar el catálogo después de la venta.', error);
+      });
       App.focusScanner('#pos-scan');
 
       const result = await App.fire({
@@ -1596,13 +1572,14 @@
   // Eventos
   // -----------------------------------------------------------------------
   function selectTab(tab) {
+    if (local.tab === tab) return;
     local.tab = tab;
     document.querySelectorAll('[data-pos-tab]').forEach(function (button) {
       const active = button.getAttribute('data-pos-tab') === tab;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', active ? 'true' : 'false');
     });
-    renderResults();
+    loadOptions().catch(App.showError);
   }
 
   function bindEvents() {
@@ -1643,9 +1620,17 @@
       scanCode(value);
     });
 
-    el('pos-search').addEventListener('input', function () {
-      local.query = (el('pos-search').value || '').trim().toLowerCase();
-      renderResults();
+    const searchOptions = App.debounce(function () { loadOptions().catch(App.showError); }, 250);
+    el('pos-search').addEventListener('input', function (event) {
+      local.query = event.target.value.trim();
+      searchOptions();
+    });
+
+    el('pos-prev').addEventListener('click', function () {
+      loadOptions(local.page - 1).catch(App.showError);
+    });
+    el('pos-next').addEventListener('click', function () {
+      loadOptions(local.page + 1).catch(App.showError);
     });
 
     document.querySelectorAll('[data-pos-tab]').forEach(function (button) {
@@ -1657,7 +1642,10 @@
     el('pos-results').addEventListener('click', function (event) {
       const button = event.target.closest('[data-kind][data-id]');
       if (!button) return;
-      addEntry(button.getAttribute('data-kind'), Number(button.getAttribute('data-id')));
+      const kind = button.getAttribute('data-kind');
+      const items = kind === 'device' ? local.devices : local.products;
+      const item = items.find(function (row) { return row.id === Number(button.getAttribute('data-id')); });
+      if (item) addEntry(kind, item);
       App.focusScanner('#pos-scan');
     });
 
@@ -1817,12 +1805,14 @@
     local.cart = [];
     local.tradeIn = null;
     local.query = '';
+    local.products = [];
+    local.devices = [];
     const search = el('pos-search');
     if (search) search.value = '';
     renderTradeIn();
     renderCart();
-    await loadCashStatus();
-    await loadOptions();
+    el('pos-results').innerHTML = '<p class="result-empty">Cargando catálogo de la tienda…</p>';
+    await Promise.all([loadCashStatus(), loadOptions()]);
   }
 
   async function boot() {
@@ -1835,7 +1825,6 @@
         onStoreChange().catch(App.showError);
       }, { allowAll: false });
       bindEvents();
-      await loadCategories();
       renderSelectedBuyer();
       renderTradeIn();
       renderCart();
@@ -1843,8 +1832,7 @@
         el('pos-results').innerHTML = '<p class="result-empty">No hay una tienda activa disponible para vender. Revisa las tiendas.</p>';
         return;
       }
-      await loadCashStatus();
-      await loadOptions();
+      await Promise.all([loadCategories(), loadCashStatus(), loadOptions()]);
       App.focusScanner('#pos-scan');
     } catch (error) {
       await App.showError(error);

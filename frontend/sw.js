@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const VERSION = 'monster-20261116a';
+const VERSION = 'monster-20261209a';
 const STATIC_CACHE = VERSION + '-static';
 const OFFLINE_URL = '/offline';
 
@@ -23,8 +23,6 @@ const PRECACHE = [
   '/icons/apple-touch-icon.png',
   '/fonts/bricolage-grotesque-latin.woff2',
   '/fonts/poppins-800-latin.woff2',
-  '/js/camera-scanner.js',
-  '/js/zxing.min.js',
 ];
 
 const STATIC_PATTERN = /\.(?:css|js|mjs|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|otf|webmanifest)$/i;

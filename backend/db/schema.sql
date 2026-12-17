@@ -105,6 +105,8 @@ CREATE TABLE people (
     phone           VARCHAR(30),
     address         VARCHAR(200),
     notes           TEXT,
+    is_supplier     BOOLEAN      NOT NULL DEFAULT FALSE,
+    is_customer     BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     deleted_at      TIMESTAMPTZ,
@@ -115,6 +117,8 @@ CREATE TABLE people (
 );
 
 CREATE INDEX people_name_idx ON people (lower(first_name), lower(last_name));
+CREATE INDEX people_is_supplier_idx ON people (is_supplier) WHERE deleted_at IS NULL;
+CREATE INDEX people_is_customer_idx ON people (is_customer) WHERE deleted_at IS NULL;
 
 -- ---------------------------------------------------------------------------
 -- Catálogo
@@ -214,6 +218,7 @@ CREATE UNIQUE INDEX devices_barcode_unique ON devices (barcode)
     WHERE deleted_at IS NULL AND barcode IS NOT NULL;
 CREATE INDEX devices_store_status_idx ON devices (store_id, status) WHERE deleted_at IS NULL;
 CREATE INDEX devices_category_idx ON devices (category_id);
+CREATE INDEX devices_supplier_id_idx ON devices (supplier_id) WHERE deleted_at IS NULL;
 CREATE INDEX devices_repair_pending_idx ON devices (store_id)
     WHERE repair_pending AND deleted_at IS NULL;
 CREATE INDEX devices_debt_pending_idx ON devices (store_id)

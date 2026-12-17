@@ -465,21 +465,25 @@ def _phones_position(db: Session, scope_store: Optional[int]) -> dict:
     }
 
 
-def get_position(db: Session, actor: User, *, store_id: Optional[int] = None) -> dict:
+def get_position(
+    db: Session, actor: User, *, store_id: Optional[int] = None, include_capital: bool = True,
+) -> dict:
     """Valor de teléfonos en stock, caja, deudas y plante de la tienda."""
     scope_store = resolve_store_for_actor(db, actor, store_id)
-    plante = capital_service.position(db, actor, store_id=store_id)
-    return {
+    result = {
         "store_id": scope_store,
         "phones": _phones_position(db, scope_store),
-        "cash": {
+        "debts": debt_service.get_summary(db, actor, store_id=store_id),
+    }
+    if include_capital:
+        plante = capital_service.position(db, actor, store_id=store_id)
+        result["cash"] = {
             "available": plante["drawer_cash"],
             "stores": plante["stores"],
             "open_stores": plante["drawer_open_stores"],
-        },
-        "debts": debt_service.get_summary(db, actor, store_id=store_id),
-        "plante": plante,
-    }
+        }
+        result["plante"] = plante
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -496,7 +500,13 @@ def list_devices(
     limit: int = 200,
 ) -> list[dict]:
     scope_store = resolve_store_for_actor(db, actor, store_id)
-    stmt = select(Device).where(Device.deleted_at.is_(None))
+    stmt = (
+        select(Device, Category, Store, RepairType)
+        .outerjoin(Category, Category.id == Device.category_id)
+        .outerjoin(Store, Store.id == Device.store_id)
+        .outerjoin(RepairType, RepairType.id == Device.repair_type_id)
+        .where(Device.deleted_at.is_(None))
+    )
     if scope_store is not None:
         stmt = stmt.where(Device.store_id == scope_store)
     if category_id:
@@ -515,10 +525,13 @@ def list_devices(
                 func.lower(Device.model).like(like),
             )
         )
-    devices = db.scalars(
+    rows = db.execute(
         stmt.order_by(Device.created_at.desc(), Device.id.desc()).limit(limit)
     ).all()
-    return _mask_costs(actor, [serialize_device(db, device) for device in devices])
+    return _mask_costs(actor, [
+        serialize_device(db, device, related=(category, store, repair_type))
+        for device, category, store, repair_type in rows
+    ])
 
 
 def get_device(db: Session, actor: User, device_id: int, *, include_events: bool = False) -> dict:

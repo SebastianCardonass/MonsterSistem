@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Optional
@@ -42,19 +43,18 @@ from utils.validations import (
 # Categorías
 # ---------------------------------------------------------------------------
 def _category_counts(db: Session, category_id: int) -> tuple[int, int]:
-    products = db.execute(
-        select(func.count(CatalogProduct.id)).where(
-            CatalogProduct.category_id == category_id,
-            CatalogProduct.deleted_at.is_(None),
-        )
-    ).scalar_one()
-    devices = db.execute(
-        select(func.count(Device.id)).where(
-            Device.category_id == category_id,
-            Device.deleted_at.is_(None),
-        )
-    ).scalar_one()
-    return int(products), int(devices)
+    products = _counts_by_category(db, CatalogProduct, [category_id])
+    devices = _counts_by_category(db, Device, [category_id])
+    return products.get(category_id, 0), devices.get(category_id, 0)
+
+
+def _counts_by_category(db: Session, model, category_ids: Sequence[int]) -> dict[int, int]:
+    rows = db.execute(
+        select(model.category_id, func.count())
+        .where(model.category_id.in_(category_ids), model.deleted_at.is_(None))
+        .group_by(model.category_id)
+    ).all()
+    return dict(rows)
 
 
 def list_categories(
@@ -75,17 +75,19 @@ def list_categories(
             )
         )
     categories = db.scalars(stmt.order_by(Category.name)).all()
-    result = []
-    for category in categories:
-        product_count, device_count = _category_counts(db, category.id)
-        result.append(
-            serialize_category(
-                category,
-                product_count=product_count,
-                device_count=device_count,
-            )
+    if not categories:
+        return []
+    category_ids = [category.id for category in categories]
+    products = _counts_by_category(db, CatalogProduct, category_ids)
+    devices = _counts_by_category(db, Device, category_ids)
+    return [
+        serialize_category(
+            category,
+            product_count=products.get(category.id, 0),
+            device_count=devices.get(category.id, 0),
         )
-    return result
+        for category in categories
+    ]
 
 
 def get_category(db: Session, category_id: int) -> Category:
@@ -310,7 +312,23 @@ def list_products(
             raise ApiError("No tienes acceso a datos de otra tienda.", 403)
         scope_store = actor.store_id
 
-    stmt = select(CatalogProduct).where(CatalogProduct.deleted_at.is_(None))
+    stock_join = StockLevel.catalog_product_id == CatalogProduct.id
+    if scope_store is not None:
+        stock_join = stock_join & (StockLevel.store_id == scope_store)
+    low_level = (StockLevel.min_quantity > 0) & (StockLevel.quantity <= StockLevel.min_quantity)
+    is_low = func.coalesce(func.bool_or(low_level), False)
+    stmt = (
+        select(
+            CatalogProduct, Category,
+            func.coalesce(func.sum(StockLevel.quantity), 0),
+            func.coalesce(func.max(StockLevel.min_quantity), 0),
+            is_low,
+        )
+        .outerjoin(Category, Category.id == CatalogProduct.category_id)
+        .outerjoin(StockLevel, stock_join)
+        .where(CatalogProduct.deleted_at.is_(None))
+        .group_by(CatalogProduct.id, Category.id)
+    )
     if not include_inactive:
         stmt = stmt.where(CatalogProduct.is_active.is_(True))
     if category_id:
@@ -326,17 +344,19 @@ def list_products(
             )
         )
     if low_stock:
-        low_exists = select(StockLevel.id).where(
-            StockLevel.catalog_product_id == CatalogProduct.id,
-            StockLevel.min_quantity > 0,
-            StockLevel.quantity <= StockLevel.min_quantity,
-        )
-        if scope_store is not None:
-            low_exists = low_exists.where(StockLevel.store_id == scope_store)
-        stmt = stmt.where(low_exists.exists())
+        stmt = stmt.having(is_low)
 
-    products = db.scalars(stmt.order_by(CatalogProduct.name)).all()
-    return [_product_payload(db, product, scope_store) for product in products]
+    rows = db.execute(stmt.order_by(CatalogProduct.name, CatalogProduct.id)).all()
+    products = []
+    for product, category, quantity, minimum, low in rows:
+        stock = None
+        if scope_store is not None:
+            stock = {"store_id": scope_store, "quantity": quantity, "min_quantity": minimum}
+        products.append(serialize_product(
+            product, category=category, stock_total=quantity, low_stock=low,
+            stock=stock,
+        ))
+    return products
 
 
 def get_product(db: Session, product_id: int) -> CatalogProduct:

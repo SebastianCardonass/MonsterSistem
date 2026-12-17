@@ -46,6 +46,7 @@ from services.purchase_service import _assert_used_category, _parse_screen
 from services.store_service import resolve_store_for_actor
 from utils.audit import log_audit
 from utils.errors import ApiError
+from utils.query import business_date_filters
 from utils.serializers import serialize_sale, serialize_store
 from utils.validations import (
     DEVICE_CONDITIONS,
@@ -203,11 +204,15 @@ def _device_payload(device: Device) -> dict:
 # ---------------------------------------------------------------------------
 # Catálogo para el punto de venta
 # ---------------------------------------------------------------------------
-def get_sale_options(db: Session, actor: User, store_id: Optional[int] = None) -> dict:
+def get_sale_options(
+    db: Session, actor: User, store_id: Optional[int] = None, *,
+    kind: str = "all", search: Optional[str] = None, page: int = 1,
+    page_size: Optional[int] = None,
+) -> dict:
     scope_store = resolve_store_for_actor(db, actor, store_id, required=True, active=True)
     store = db.get(Store, scope_store)
 
-    product_rows = db.execute(
+    product_stmt = (
         select(CatalogProduct, Category, StockLevel)
         .join(Category, Category.id == CatalogProduct.category_id)
         .join(
@@ -222,27 +227,60 @@ def get_sale_options(db: Session, actor: User, store_id: Optional[int] = None) -
             Category.control_type == "por_cantidad",
             StockLevel.quantity > 0,
         )
-        .order_by(CatalogProduct.name)
-    ).all()
-    products = [
-        _product_payload(product, category, level.quantity)
-        for product, category, level in product_rows
-    ]
+    )
 
-    devices = db.scalars(
+    device_stmt = (
         select(Device)
         .where(
             Device.store_id == scope_store,
             Device.status == "en_stock",
             Device.deleted_at.is_(None),
         )
-        .order_by(Device.brand, Device.model, Device.id)
-    ).all()
+    )
+    pagination = {}
+    if page_size is None:
+        kind = "all"
+    else:
+        kind = validate_choice(kind, ("all", "product", "device"), "El tipo de ítem", "kind")
+        page_size = max(1, min(page_size, 100))
+        page = max(1, min(page, 2_147_483_647))
+        pagination = {
+            "page": page,
+            "product_count": db.scalar(select(func.count()).select_from(product_stmt.subquery())),
+            "device_count": db.scalar(select(func.count()).select_from(device_stmt.subquery())),
+        }
+        if search:
+            term = search.lower()
+            product_text = func.lower(func.concat_ws(
+                " ", CatalogProduct.name, CatalogProduct.brand, CatalogProduct.name,
+                CatalogProduct.brand, CatalogProduct.sku, CatalogProduct.barcode, Category.name,
+            ))
+            device_text = func.lower(func.concat_ws(
+                " ", Device.brand, Device.model, Device.imei, Device.color,
+                Device.brand, Device.model, Device.sku, Device.barcode, Device.serial_number,
+            ))
+            product_stmt = product_stmt.where(product_text.contains(term, autoescape=True))
+            device_stmt = device_stmt.where(device_text.contains(term, autoescape=True))
+        offset = (page - 1) * page_size
+        product_stmt = product_stmt.offset(offset).limit(page_size + 1)
+        device_stmt = device_stmt.offset(offset).limit(page_size + 1)
+
+    product_rows = db.execute(
+        product_stmt.order_by(CatalogProduct.name, CatalogProduct.id)
+    ).all() if kind != "device" else []
+    devices = db.scalars(
+        device_stmt.order_by(Device.brand, Device.model, Device.id)
+    ).all() if kind != "product" else []
+    if page_size is not None:
+        pagination["has_more"] = len(devices) > page_size or len(product_rows) > page_size
+        product_rows = product_rows[:page_size]
+        devices = devices[:page_size]
     return {
         "store_id": scope_store,
         "store_name": store.name if store else None,
-        "products": products,
+        "products": [_product_payload(product, category, level.quantity) for product, category, level in product_rows],
         "devices": [_device_payload(device) for device in devices],
+        **pagination,
     }
 
 
@@ -1114,22 +1152,13 @@ def list_sales(
         today = db.execute(
             select(func.timezone(timezone_name, func.now()).cast(Date))
         ).scalar_one()
-        stmt = stmt.where(
-            func.timezone(timezone_name, Sale.created_at).cast(Date) == today
-        )
+        stmt = stmt.where(*business_date_filters(Sale.created_at, timezone_name, today, today))
     else:
         start = _parse_date(date_from, "date_from")
         end = _parse_date(date_to, "date_to")
-        if start is not None:
-            stmt = stmt.where(
-                func.timezone(timezone_name, Sale.created_at).cast(Date) >= start
-            )
-        if end is not None:
-            stmt = stmt.where(
-                func.timezone(timezone_name, Sale.created_at).cast(Date) <= end
-            )
         if start is not None and end is not None and start > end:
             raise ApiError("La fecha inicial no puede ser mayor que la final.", 422)
+        stmt = stmt.where(*business_date_filters(Sale.created_at, timezone_name, start, end))
 
     if search:
         value = search.strip()

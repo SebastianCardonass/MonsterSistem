@@ -25,7 +25,11 @@ def options():
     actor = get_current_user()
     _require_sales(actor)
     db = get_db()
-    return ok(sales_service.get_sale_options(db, actor, store_id=query_int("store_id")))
+    return ok(sales_service.get_sale_options(
+        db, actor, store_id=query_int("store_id"),
+        kind=query_text("kind") or "all", search=query_text("search"),
+        page=query_int("page") or 1, page_size=query_int("page_size"),
+    ))
 
 
 @sales_bp.get("/scan")

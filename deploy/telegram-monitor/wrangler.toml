@@ -1,0 +1,22 @@
+name = "monsterpos-telegram-monitor"
+main = "worker.mjs"
+compatibility_date = "2025-10-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+MONSTER_HEALTH_URL = "https://monsterpos.xyz/api/health"
+
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "MONITOR"
+class_name = "Monitor"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Monitor"]

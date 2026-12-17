@@ -35,6 +35,7 @@ from flask import (
     send_from_directory,
 )  # noqa: E402
 from sqlalchemy.exc import IntegrityError, OperationalError  # noqa: E402
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError  # noqa: E402
 from werkzeug.exceptions import HTTPException  # noqa: E402
 from werkzeug.middleware.proxy_fix import ProxyFix  # noqa: E402
 
@@ -374,17 +375,29 @@ def create_app() -> Flask:
         )
 
     @app.errorhandler(OperationalError)
-    def handle_database_error(error: OperationalError):
+    @app.errorhandler(PoolTimeoutError)
+    def handle_database_error(error: OperationalError | PoolTimeoutError):
         if "db" in g:
             try:
                 g.db.rollback()
             except Exception:
                 pass
-        app.logger.exception("Error de conexión con PostgreSQL: %s", error)
-        message = (
-            "El servicio de base de datos no está disponible. "
-            "Intenta de nuevo en unos minutos."
+        original = getattr(error, "orig", error)
+        pgcode = getattr(original, "pgcode", None)
+        app.logger.warning(
+            "Fallo de PostgreSQL en %s %s (tipo=%s, SQLSTATE=%s)",
+            request.method,
+            request.endpoint,
+            type(original).__name__,
+            pgcode,
         )
+        message = "El servicio de base de datos no está disponible."
+        if isinstance(error, PoolTimeoutError) or pgcode in {"55P03", "57014"}:
+            message = "La base de datos tardó demasiado en responder."
+        if request.method in SAFE_METHODS:
+            message += " Intenta de nuevo en unos momentos."
+        else:
+            message += " Verifica si se guardó la operación antes de repetirla."
         if request.path.startswith("/api/"):
             return fail(message, 503)
         return make_response(

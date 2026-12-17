@@ -14,6 +14,7 @@ from models import CashClosing, CashMovement, CashOpening, Sale, Store, User
 from services.store_service import resolve_store_for_actor
 from utils.audit import log_audit
 from utils.errors import ApiError
+from utils.query import business_date_filters
 from utils.serializers import (
     serialize_cash_closing,
     serialize_cash_movement,
@@ -98,7 +99,7 @@ def _sales_summary(db: Session, store: Store, business_date: date) -> dict:
             Sale.store_id == store.id,
             Sale.status == "completada",
             Sale.deleted_at.is_(None),
-            func.timezone(timezone_name, Sale.created_at).cast(Date) == business_date,
+            *business_date_filters(Sale.created_at, timezone_name, business_date, business_date),
         )
     ).all()
 

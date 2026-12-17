@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from typing import Generator, Optional
 
 from flask import g
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -30,9 +30,11 @@ def get_engine() -> Engine:
             raise RuntimeError("DATABASE_URL no está definida en .env.")
         _engine = create_engine(
             Config.DATABASE_URL,
+            connect_args={"connect_timeout": 5},
             pool_pre_ping=True,
             pool_size=5,
             max_overflow=10,
+            pool_timeout=5,
             pool_recycle=1800,
             future=True,
         )
@@ -52,10 +54,22 @@ def get_session_factory() -> sessionmaker:
     return _session_factory
 
 
+def _set_request_timeouts(session, transaction, connection) -> None:
+    if transaction.nested:
+        return
+    # Los límites caducan al terminar la transacción. Los scripts de
+    # mantenimiento y las migraciones conservan sus propios límites.
+    connection.exec_driver_sql(
+        "SELECT set_config('lock_timeout', '5s', true), "
+        "set_config('statement_timeout', '30s', true)"
+    )
+
+
 def get_db() -> Session:
     """Sesión atada al contexto de la aplicación Flask."""
     if "db" not in g:
         g.db = get_session_factory()()
+        event.listen(g.db, "after_begin", _set_request_timeouts)
     return g.db
 
 

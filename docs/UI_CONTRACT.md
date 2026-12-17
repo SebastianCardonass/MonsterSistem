@@ -260,7 +260,7 @@ Objeto `product` (resumen):
 | Método | Ruta | Permiso | Cuerpo / query | Respuesta |
 |---|---|---|---|---|
 | GET | `/api/inventory/summary` | `inventory` o `inventory_view` | `store_id?` | Totales de stock y equipos |
-| GET | `/api/inventory/position` | `inventory` | `store_id?` | Teléfonos en stock a precio de compra (sin deuda / con deuda), efectivo de caja y cuentas por pagar |
+| GET | `/api/inventory/position` | `inventory` | `store_id?`, `include_capital?` | Teléfonos en stock y cuentas por pagar. Devuelve también `cash` y `plante` salvo con `include_capital=0`. |
 | GET | `/api/inventory/stock` | `inventory` o `inventory_view` | `store_id?`, `category_id?`, `search?`, `low_stock?`, `include_zero?` | Filas de `stock_levels` |
 | GET | `/api/inventory/movements` | `inventory` o `inventory_view` | `store_id?`, `product_id?`, `limit?` | Movimientos de stock |
 | POST | `/api/inventory/adjust` | `inventory` (+CSRF) | `store_id`, `catalog_product_id`, `movement_type`, `quantity`, `reason`, `unit_cost?`, `min_quantity?` | Fila de stock actualizada |
@@ -384,7 +384,7 @@ Reglas:
 
 | Método | Ruta | Permiso | Cuerpo / query | Respuesta |
 |---|---|---|---|---|
-| GET | `/api/sales/options` | `sales` | `store_id?` (obligatorio para superadministrador) | `{ store_id, store_name, products[], devices[] }` |
+| GET | `/api/sales/options` | `sales` | `store_id?` (obligatorio para superadministrador), `page_size?`, `page?`, `kind?`, `search?` | `{ store_id, store_name, products[], devices[] }`. Con `page_size`, limita cada lista y agrega `page`, `has_more`, `product_count` y `device_count` de la tienda. `kind` acepta `all`, `product` o `device`. |
 | GET | `/api/sales/scan` | `sales` | `code` (IMEI, código de barras o SKU), `store_id?` | `{ type: "device"\|"product", item }` |
 | GET | `/api/sales` | `sales` | `store_id?`, `search?`, `status?`, `payment_method?`, `date_from?`, `date_to?`, `limit?` | Lista de ventas |
 | POST | `/api/sales` | `sales` (+CSRF) | Ver cuerpo abajo | Venta creada (`201`) |

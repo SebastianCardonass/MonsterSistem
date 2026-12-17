@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Optional
 
 from flask import request
+from sqlalchemy import DateTime, cast, func
 
 from utils.errors import ApiError
 from utils.validations import parse_bool
@@ -30,3 +32,16 @@ def query_text(name: str) -> Optional[str]:
 
 def query_flag(name: str, default: bool = False) -> bool:
     return parse_bool(request.args.get(name), default)
+
+
+def business_date_filters(
+    column, timezone_name: str, start: Optional[date] = None, end: Optional[date] = None,
+):
+    """Rango inclusivo de fechas locales, con límites sobre la columna indexada."""
+    filters = []
+    if start is not None:
+        filters.append(column >= func.timezone(timezone_name, cast(start, DateTime())))
+    if end is not None:
+        next_midnight = cast(end, DateTime()) + timedelta(days=1)
+        filters.append(column < func.timezone(timezone_name, next_midnight))
+    return filters

@@ -44,12 +44,12 @@ def _state_map(db: Session, user_id: int) -> dict[tuple[str, str], AlertState]:
     return {(row.alert_type, row.alert_key): row for row in rows}
 
 
-def _state_payload(state: Optional[AlertState]) -> tuple[str, Optional[str], Optional[str]]:
+def _state_payload(state: Optional[AlertState], now: datetime) -> tuple[str, Optional[str], Optional[datetime]]:
     """Devuelve estado efectivo, nota y fecha pospuesta."""
     if state is None:
         return "pendiente", None, None
     postponed = aware(state.postponed_until)
-    if state.status == "pospuesto" and postponed is not None and postponed <= _now():
+    if state.status == "pospuesto" and postponed is not None and postponed <= now:
         return "pendiente", state.note, None
     return state.status, state.note, state.postponed_until
 
@@ -75,15 +75,19 @@ def _parse_datetime(value: Any, field: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def _maintenance_alerts(
-    db: Session,
-    actor: User,
-    *,
-    store_id: Optional[int],
-    states: dict[tuple[str, str], AlertState],
-) -> list[dict]:
-    scope_store = resolve_store_for_actor(db, actor, store_id)
-    now = _now()
+def _visible_alert(user_id: int, alert_type: str, key, now: datetime):
+    return ~select(AlertState.id).where(
+        AlertState.user_id == user_id,
+        AlertState.alert_type == alert_type,
+        AlertState.alert_key == key,
+        or_(
+            AlertState.status == "resuelto",
+            (AlertState.status == "pospuesto") & (AlertState.postponed_until > now),
+        ),
+    ).exists()
+
+
+def _maintenance_candidates(user_id: int, scope_store: Optional[int], now: datetime):
     stmt = select(MaintenanceOrder).where(
         MaintenanceOrder.status == "en_servicio",
         MaintenanceOrder.due_at < now,
@@ -91,22 +95,23 @@ def _maintenance_alerts(
             MaintenanceOrder.postponed_until.is_(None),
             MaintenanceOrder.postponed_until <= now,
         ),
+        _visible_alert(user_id, "mantenimiento", func.concat("maintenance:", MaintenanceOrder.id), now),
     )
     if scope_store is not None:
         stmt = stmt.where(MaintenanceOrder.store_id == scope_store)
+    return stmt
+
+
+def _maintenance_alerts(db: Session, stmt, states, now: datetime) -> list[dict]:
     orders = db.scalars(stmt.order_by(MaintenanceOrder.due_at.asc())).all()
 
     alerts: list[dict] = []
     for order in orders:
         key = f"maintenance:{order.id}"
         state = states.get(("mantenimiento", key))
-        status, note, postponed_until = _state_payload(state)
-        if status == "resuelto":
-            continue
-        if status == "pospuesto" and postponed_until is not None:
-            continue
+        status, note, postponed_until = _state_payload(state, now)
 
-        device = db.get(Device, order.device_id)
+        device = db.get(Device, order.device_id) if order.device_id else None
         technician = db.get(Technician, order.technician_id)
         repair_type = db.get(RepairType, order.repair_type_id)
         store = db.get(Store, order.store_id)
@@ -151,15 +156,7 @@ def _maintenance_alerts(
     return alerts
 
 
-def _loan_alerts(
-    db: Session,
-    actor: User,
-    *,
-    store_id: Optional[int],
-    states: dict[tuple[str, str], AlertState],
-) -> list[dict]:
-    scope_store = resolve_store_for_actor(db, actor, store_id)
-    now = _now()
+def _loan_candidates(user_id: int, scope_store: Optional[int], now: datetime):
     cutoff_dt = now - timedelta(days=Config.LOAN_ALERT_DAYS)
     stmt = select(Loan).where(
         Loan.status.in_(ACTIVE_LOAN_STATUSES),
@@ -169,6 +166,7 @@ def _loan_alerts(
             & (Loan.due_date <= now),
             (Loan.loan_type != "persona") & (Loan.loan_date <= cutoff_dt),
         ),
+        _visible_alert(user_id, "prestamo", func.concat("loan:", Loan.id), now),
     )
     if scope_store is not None:
         stmt = stmt.where(
@@ -177,6 +175,10 @@ def _loan_alerts(
                 Loan.destination_store_id == scope_store,
             )
         )
+    return stmt
+
+
+def _loan_alerts(db: Session, stmt, states, now: datetime) -> list[dict]:
     loans = db.scalars(stmt.order_by(Loan.loan_date.asc())).all()
     if not loans:
         return []
@@ -201,11 +203,7 @@ def _loan_alerts(
     for loan in loans:
         key = f"loan:{loan.id}"
         state = states.get(("prestamo", key))
-        status, note, postponed_until = _state_payload(state)
-        if status == "resuelto":
-            continue
-        if status == "pospuesto" and postponed_until is not None:
-            continue
+        status, note, postponed_until = _state_payload(state, now)
 
         origin = db.get(Store, loan.origin_store_id)
         destination = (
@@ -283,9 +281,11 @@ def get_alerts(
     *,
     store_id: Optional[int] = None,
 ) -> dict:
+    scope = resolve_store_for_actor(db, actor, store_id)
+    now = _now()
     states = _state_map(db, actor.id)
-    maintenance = _maintenance_alerts(db, actor, store_id=store_id, states=states)
-    loans = _loan_alerts(db, actor, store_id=store_id, states=states)
+    maintenance = _maintenance_alerts(db, _maintenance_candidates(actor.id, scope, now), states, now)
+    loans = _loan_alerts(db, _loan_candidates(actor.id, scope, now), states, now)
     return {
         "total": len(maintenance) + len(loans),
         "maintenance_count": len(maintenance),
@@ -293,7 +293,7 @@ def get_alerts(
         "maintenance": maintenance,
         "loans": loans,
         "loan_alert_days": Config.LOAN_ALERT_DAYS,
-        "generated_at": _now().isoformat(),
+        "generated_at": now.isoformat(),
     }
 
 
@@ -303,13 +303,20 @@ def get_summary(
     *,
     store_id: Optional[int] = None,
 ) -> dict:
-    payload = get_alerts(db, actor, store_id=store_id)
+    scope = resolve_store_for_actor(db, actor, store_id)
+    now = _now()
+    maintenance_query = _maintenance_candidates(actor.id, scope, now)
+    loan_query = _loan_candidates(actor.id, scope, now)
+    maintenance, loans = db.execute(select(
+        select(func.count()).select_from(maintenance_query.subquery()).scalar_subquery(),
+        select(func.count()).select_from(loan_query.subquery()).scalar_subquery(),
+    )).one()
     return {
-        "total": payload["total"],
-        "maintenance": payload["maintenance_count"],
-        "loans": payload["loan_count"],
-        "loan_alert_days": payload["loan_alert_days"],
-        "generated_at": payload["generated_at"],
+        "total": maintenance + loans,
+        "maintenance": maintenance,
+        "loans": loans,
+        "loan_alert_days": Config.LOAN_ALERT_DAYS,
+        "generated_at": now.isoformat(),
     }
 
 

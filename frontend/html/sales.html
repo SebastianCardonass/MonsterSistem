@@ -145,6 +145,11 @@
             <div id="pos-results" class="pos-results">
               <p class="result-empty">Cargando catálogo de la tienda…</p>
             </div>
+            <div class="row-between mt-2" id="pos-pagination" role="group" aria-label="Páginas de resultados" hidden>
+              <button class="btn btn-ghost btn-sm" id="pos-prev" type="button">Anterior</button>
+              <span class="muted small" id="pos-page" aria-live="polite"></span>
+              <button class="btn btn-ghost btn-sm" id="pos-next" type="button">Siguiente</button>
+            </div>
           </article>
         </div>
 
@@ -300,7 +305,7 @@
   <script src="/js/shell.js?v=20261105b" defer></script>
   <script src="/js/alerts.js?v=20261104g" defer></script>
   <script src="/js/device-catalog.js?v=20261108c" defer></script>
-  <script src="/js/sales.js?v=20261108c" defer></script>
+  <script src="/js/sales.js?v=20261209a" defer></script>
   <script src="/js/pwa.js?v=20261104g" defer></script>
 </body>
 </html>

@@ -10,6 +10,9 @@
     categories: [],
     repairTypes: [],
     suppliers: [],
+    tab: 'stock',
+    generation: 0,
+    requests: {},
     loaded: { stock: false, devices: false, movements: false },
   };
 
@@ -154,11 +157,12 @@
   }
 
   async function loadSummary() {
+    const generation = local.generation;
     try {
       const summary = await App.api(withStore('/api/inventory/summary'));
-      renderSummary(summary);
+      if (generation === local.generation) renderSummary(summary);
     } catch (error) {
-      if (error.status === 403) return;
+      if (generation !== local.generation || error.status === 403) return;
       throw error;
     }
   }
@@ -166,8 +170,10 @@
   async function loadPosition() {
     const panel = el('inventory-position');
     if (!panel || !App.isAdmin()) return;
+    const generation = local.generation;
     try {
-      const data = await App.api(withStore('/api/inventory/position'));
+      const data = await App.api(withStore('/api/inventory/position?include_capital=0'));
+      if (generation !== local.generation) return;
       const phones = data.phones || {};
       const debts = data.debts || {};
       setText('pos-phones-cost', moneyOrDash(phones.cost));
@@ -188,7 +194,7 @@
       );
       panel.hidden = false;
     } catch (error) {
-      if (error.status === 403) return;
+      if (generation !== local.generation || error.status === 403) return;
       throw error;
     }
   }
@@ -349,22 +355,26 @@
 
   async function loadCapital(force) {
     if (!App.isAdmin()) return;
+    const type = capital.type;
+    const generation = local.generation;
+    if (force || !capital.positions[type]) {
+      capital.positions[type] = App.api(capitalParams('/api/capital/position'));
+    }
+    if (!capital.movements[type]) {
+      capital.movements[type] = App.api(capitalParams('/api/capital/movements'));
+    }
+    const position = capital.positions[type];
+    const movementList = capital.movements[type];
     try {
-      if (force) delete capital.positions[capital.type];
-      if (!capital.positions[capital.type]) {
-        capital.positions[capital.type] = App.api(capitalParams('/api/capital/position'));
-      }
-      if (!capital.movements[capital.type]) {
-        capital.movements[capital.type] = App.api(capitalParams('/api/capital/movements'));
-      }
-      const [data, movements] = await Promise.all([
-        capital.positions[capital.type],
-        capital.movements[capital.type],
-      ]);
+      const [data, movements] = await Promise.all([position, movementList]);
+      if (generation !== local.generation || type !== capital.type || position !== capital.positions[type]) return;
       renderCapital(data);
       renderCapitalMovements(movements);
     } catch (error) {
-      if (error.status === 403) return;
+      if (generation !== local.generation) return;
+      if (capital.positions[type] === position) delete capital.positions[type];
+      if (capital.movements[type] === movementList) delete capital.movements[type];
+      if (type !== capital.type || error.status === 403) return;
       throw error;
     }
   }
@@ -517,13 +527,13 @@
       button.setAttribute('aria-selected', active ? 'true' : 'false');
     });
     loadCapital().catch(App.showError);
-    renderPersonal();
+    if (personal.request) renderPersonal();
   }
 
   // ---------------------------------------------------------------------------
   // Gastos personales (solo usuarios habilitados)
   // ---------------------------------------------------------------------------
-  const personal = { rows: [] };
+  const personal = { rows: [], request: null };
 
   function todayDate() {
     const d = new Date();
@@ -604,13 +614,18 @@
 
   async function loadPersonal(force) {
     if (!canPersonalExpenses()) return;
+    if (force || !personal.request) {
+      personal.request = App.api(withStore('/api/capital/personal-expenses'));
+    }
+    const request = personal.request;
     try {
-      if (force) personal.rows = [];
-      if (!personal.rows.length) {
-        personal.rows = await App.api(capitalParams('/api/capital/personal-expenses'));
-      }
+      const rows = await request;
+      if (personal.request !== request) return;
+      personal.rows = rows;
       renderPersonal();
     } catch (error) {
+      if (personal.request !== request) return;
+      personal.request = null;
       if (error.status === 403) {
         el('personal-panel').hidden = true;
         return;
@@ -973,7 +988,23 @@
     }
   }
 
-  async function loadStock() {
+  async function loadRows(name, path, render) {
+    const request = App.api(path);
+    local.requests[name] = request;
+    try {
+      const rows = await request;
+      if (local.requests[name] !== request) return;
+      local[name] = rows;
+      local.loaded[name] = true;
+      render();
+    } catch (error) {
+      if (local.requests[name] === request) throw error;
+    } finally {
+      if (local.requests[name] === request) delete local.requests[name];
+    }
+  }
+
+  function loadStock() {
     const params = [storeId() ? 'store_id=' + storeId() : ''];
     const search = (el('stock-search').value || '').trim();
     const category = el('stock-category').value;
@@ -981,43 +1012,59 @@
     if (category) params.push('category_id=' + encodeURIComponent(category));
     if (el('stock-low').checked) params.push('low_stock=1');
     if (!el('stock-zero').checked) params.push('include_zero=0');
-    local.stock = await App.api('/api/inventory/stock?' + params.filter(Boolean).join('&'));
-    renderStock();
-    local.loaded.stock = true;
+    return loadRows('stock', '/api/inventory/stock?' + params.filter(Boolean).join('&'), renderStock);
   }
 
-  async function loadDevices() {
+  function loadDevices() {
     const params = [storeId() ? 'store_id=' + storeId() : ''];
     const search = (el('device-search').value || '').trim();
     if (search) params.push('search=' + encodeURIComponent(search));
     if (el('device-status').value) params.push('status=' + encodeURIComponent(el('device-status').value));
     if (el('device-category').value) params.push('category_id=' + encodeURIComponent(el('device-category').value));
-    local.devices = await App.api('/api/inventory/devices?' + params.filter(Boolean).join('&'));
-    renderDevices();
-    local.loaded.devices = true;
+    return loadRows('devices', '/api/inventory/devices?' + params.filter(Boolean).join('&'), renderDevices);
   }
 
-  async function loadMovements() {
-    local.movements = await App.api(withStore('/api/inventory/movements?limit=100'));
-    renderMovements();
-    local.loaded.movements = true;
+  function loadMovements() {
+    return loadRows('movements', withStore('/api/inventory/movements?limit=100'), renderMovements);
+  }
+
+  const tabLoaders = { stock: loadStock, devices: loadDevices, movements: loadMovements };
+
+  function refreshTab(name) {
+    local.loaded[name] = false;
+    delete local.requests[name];
+    if (name === local.tab) return tabLoaders[name]();
   }
 
   async function loadAll() {
+    const generation = ++local.generation;
     capital.positions = {};
     capital.movements = {};
-    await Promise.all([
-      loadSummary(),
-      loadPosition(),
-      loadCapital(),
-      loadPersonal(),
-      loadStock(),
-      loadDevices(),
-      loadMovements(),
-    ]);
+    personal.rows = [];
+    personal.request = null;
+    local.requests = {};
+    Object.keys(tabLoaders).forEach(function (name) {
+      local[name] = [];
+      local.loaded[name] = false;
+      const table = el(name + '-tbody');
+      table.innerHTML = '<tr><td colspan="8" class="empty-state">Cargando…</td></tr>';
+    });
+    ['capital-panel', 'personal-panel', 'inventory-position'].forEach(function (id) {
+      el(id).hidden = true;
+    });
+    try {
+      await Promise.all([loadSummary(), tabLoaders[local.tab]()]);
+    } finally {
+      if (generation === local.generation) {
+        [loadPosition(), loadCapital(), loadPersonal()].forEach(function (request) {
+          request.catch(App.showError);
+        });
+      }
+    }
   }
 
   async function switchTab(name) {
+    local.tab = name;
     document.querySelectorAll('.tab[data-tab]').forEach(function (button) {
       const active = button.getAttribute('data-tab') === name;
       button.classList.toggle('is-active', active);
@@ -1028,9 +1075,7 @@
       if (panel) panel.hidden = tab !== name;
     });
     try {
-      if (name === 'stock' && !local.loaded.stock) await loadStock();
-      if (name === 'devices' && !local.loaded.devices) await loadDevices();
-      if (name === 'movements' && !local.loaded.movements) await loadMovements();
+      if (!local.loaded[name] && !local.requests[name]) await tabLoaders[name]();
     } catch (error) {
       await App.showError(error);
     }
@@ -1953,7 +1998,7 @@
           ? await App.api('/api/inventory/devices/' + existing.id, { method: 'PUT', body: payload })
           : await App.api('/api/inventory/devices', { method: 'POST', body: payload });
         App.closeLoading();
-        await Promise.all([loadDevices(), loadSummary(), loadPosition()]);
+        await Promise.all([refreshTab('devices'), loadSummary(), loadPosition()]);
         if (isEdit) {
           const editPrompt = await App.fire({
             icon: 'success',
@@ -2084,7 +2129,7 @@
         await App.api('/api/inventory/adjust', { method: 'POST', body: result.value });
         App.closeLoading();
         App.toast('Inventario actualizado.');
-        await Promise.all([loadStock(), loadMovements(), loadSummary(), loadPosition()]);
+        await Promise.all([refreshTab('stock'), refreshTab('movements'), loadSummary(), loadPosition()]);
       } catch (error) {
         App.closeLoading();
         await App.showError(error);
@@ -2130,7 +2175,7 @@
         });
         App.closeLoading();
         App.toast('Mínimo actualizado.');
-        await Promise.all([loadStock(), loadSummary(), loadPosition()]);
+        await Promise.all([refreshTab('stock'), loadSummary(), loadPosition()]);
       } catch (error) {
         App.closeLoading();
         await App.showError(error);
@@ -2319,15 +2364,21 @@
       await App.initStorePicker('page-store', function () {
         loadAll().catch(App.showError);
       });
-      const [cats, repairs] = await Promise.all([
+      bindEvents();
+      const filters = Promise.all([
         App.api('/api/catalog/categories?include_inactive=1'),
         App.api('/api/repair-types').catch(function () { return []; }),
+      ]).then(function ([cats, repairs]) {
+        local.categories = cats;
+        local.repairTypes = Array.isArray(repairs) ? repairs : (repairs.items || []);
+        fillCategorySelects();
+        if (local.loaded.stock) renderStock();
+        if (local.loaded.devices) renderDevices();
+      });
+      await Promise.all([
+        filters,
+        loadAll(),
       ]);
-      local.categories = cats;
-      local.repairTypes = Array.isArray(repairs) ? repairs : (repairs.items || []);
-      fillCategorySelects();
-      bindEvents();
-      await loadAll();
       const params = new URLSearchParams(window.location.search);
       if (params.get('scan')) {
         el('scan-input').value = params.get('scan');

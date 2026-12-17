@@ -241,8 +241,9 @@ def list_movements(
         )
     rows = db.scalars(
         stmt.order_by(CapitalMovement.created_at.desc(), CapitalMovement.id.desc())
+        .limit(max(1, min(limit, 500)))
     ).all()
-    return [serialize_capital_movement(db, row) for row in rows[: max(1, min(limit, 500))]]
+    return [serialize_capital_movement(db, row) for row in rows]
 
 
 def delete_movement(db: Session, actor: User, movement_id: int) -> dict:
@@ -570,8 +571,9 @@ def list_personal_expenses(
         stmt = stmt.where(PersonalExpense.user_id == actor.id)
     rows = db.scalars(
         stmt.order_by(PersonalExpense.expense_date.desc(), PersonalExpense.id.desc())
+        .limit(max(1, min(limit, 500)))
     ).all()
-    return [serialize_personal_expense(db, row) for row in rows[: max(1, min(limit, 500))]]
+    return [serialize_personal_expense(db, row) for row in rows]
 
 
 def delete_personal_expense(db: Session, actor: User, expense_id: int) -> dict:

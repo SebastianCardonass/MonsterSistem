@@ -35,7 +35,10 @@ def position():
     actor = get_current_user()
     require_permission(actor, "inventory")
     db = get_db()
-    return ok(inventory_service.get_position(db, actor, store_id=query_int("store_id")))
+    return ok(inventory_service.get_position(
+        db, actor, store_id=query_int("store_id"),
+        include_capital=query_flag("include_capital", True),
+    ))
 
 
 @inventory_bp.get("/stock")

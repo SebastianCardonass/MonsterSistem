@@ -19,7 +19,7 @@ aliases:
 > - **Llave de despliegue:** `$HOME\.ssh\monster_deploy` (usar siempre con `-o IdentitiesOnly=yes`).
 > - **Directorio de la app:** `/srv/monster` (usuario y grupo `monster:monster`).
 > - **Base de datos:** PostgreSQL 16 en base de datos `monster_db`.
-> - **Servicio:** `systemctl status monster.service` (Gunicorn 23.0.0 gthread).
+> - **Servicio:** `systemctl status monster.service` (Gunicorn gthread, versión en `requirements-prod.txt`).
 
 ---
 
@@ -121,7 +121,7 @@ WantedBy=multi-user.target
 Comandos de control del servicio:
 ```bash
 systemctl status monster --no-pager   # Estado en vivo
-systemctl restart monster            # Reinicio de trabajadores
+systemctl reload monster             # Recarga gradual de trabajadores
 journalctl -u monster -f             # Ver logs en tiempo real
 ```
 
@@ -129,7 +129,9 @@ journalctl -u monster -f             # Ver logs en tiempo real
 
 ## 6. Procedimiento de Actualización Rápida (Deploy)
 
-Para desplegar cambios de código desde tu PC hacia el VPS sin tiempo de inactividad:
+Para desplegar cambios de código, validar primero la carga de la aplicación y
+recargar Gunicorn. Un cambio en la versión de Gunicorn requiere reiniciar el
+servicio en una ventana de baja actividad.
 
 ### Paso 1: Generar paquete limpio en local
 ```powershell
@@ -142,22 +144,39 @@ tar --exclude="node_modules" --exclude=".git" --exclude="__pycache__" --exclude=
 scp -P 39214 -i "$HOME\.ssh\monster_deploy" -o IdentitiesOnly=yes deploy_update.tar.gz root@186.64.113.78:/tmp/deploy_update.tar.gz
 ```
 
-### Paso 3: Aplicar en el VPS y reiniciar servicio
+### Paso 3: Validar, aplicar y comprobar por HTTPS
 ```bash
 ssh -p 39214 -i "$HOME\.ssh\monster_deploy" -o IdentitiesOnly=yes root@186.64.113.78 '
 set -e
-tar -xzf /tmp/deploy_update.tar.gz -C /srv/monster/
-rm -f /tmp/deploy_update.tar.gz
+stage=$(mktemp -d /var/tmp/monster-deploy.XXXXXXXX)
+tar --no-same-owner -xzf /tmp/deploy_update.tar.gz -C "$stage"
+cp /srv/monster/wsgi.py "$stage/"
+ln -s /srv/monster/.env "$stage/.env"
+chown -R monster:monster "$stage"
+runuser -u monster -- /srv/monster/.venv/bin/gunicorn --chdir "$stage" --check-config wsgi:app
+
+tar --no-same-owner -xzf /tmp/deploy_update.tar.gz -C /srv/monster/
 chown -R monster:monster /srv/monster/frontend /srv/monster/backend
-chmod 600 /srv/monster/.env || true
-find /srv/monster/backend -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-/srv/monster/.venv/bin/python3 -m compileall -q /srv/monster/backend
-systemctl restart monster
-sleep 2
-systemctl is-active --quiet monster && echo "¡Despliegue exitoso y activo!"
-curl -s -k https://127.0.0.1/api/health
+systemctl reload monster
+curl -fsS --retry 5 --retry-connrefused --retry-delay 1 --max-time 5 \
+  --resolve monsterpos.xyz:443:127.0.0.1 https://monsterpos.xyz/api/health
+systemctl is-active --quiet monster
+rm -f /tmp/deploy_update.tar.gz
+rm -rf -- "$stage"
 '
 ```
+
+Confirma desde fuera del VPS con `curl -fsS --max-time 10 https://monsterpos.xyz/api/health`.
+Revisa que Gunicorn haya creado los nuevos trabajadores con
+`journalctl -u monster --since '2 minutes ago' --no-pager`.
+
+Al actualizar Gunicorn, instala la versión fijada en `requirements-prod.txt` en
+el entorno virtual. Si instalas como root, usa `umask 022` durante la
+instalación para que el usuario del servicio pueda leer el paquete. Desde
+`/srv/monster`, ejecuta
+`runuser -u monster -- /srv/monster/.venv/bin/gunicorn -c deploy/gunicorn.conf.py --check-config wsgi:app`
+antes de usar `systemctl restart monster`. Repite las comprobaciones HTTPS
+tras el reinicio.
 
 ---
 
@@ -183,3 +202,22 @@ scp -P 39214 -i "$HOME\.ssh\monster_deploy" -o IdentitiesOnly=yes root@186.64.11
 - [x] Pestañas de menú lateral agrupadas bajo el estándar 2026 («Bisel»): Operación, Inventario, Servicio, Administración.
 - [x] Módulo `/proveedores` y `/deudas` accesibles para `administrador` y `superadministrador`.
 - [x] Service worker PWA con caché restringido a assets estáticos (nunca cachea respuestas de API).
+
+## 9. Diagnóstico de disponibilidad
+
+```bash
+# Estado del VPS y registros del arranque anterior.
+journalctl --list-boots
+journalctl -b -1 -u monster -u nginx -u postgresql@16-main --no-pager -n 100
+systemctl is-active monster nginx postgresql@16-main
+
+# Comprueba Gunicorn y PostgreSQL directamente.
+curl -fsS --max-time 10 http://127.0.0.1:8000/api/health
+
+# Comprueba también Nginx y TLS desde el VPS.
+curl -fsS --max-time 10 --resolve monsterpos.xyz:443:127.0.0.1 https://monsterpos.xyz/api/health
+```
+
+Si el VPS tampoco responde por SSH, consulta el [estado de OpenCloud](https://status.opencloud.host/).
+Tras recuperar el acceso, comprueba si el arranque anterior terminó con un
+apagado normal y revisa la hora de recuperación de PostgreSQL.

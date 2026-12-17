@@ -65,7 +65,338 @@
   /* --night-* se conserva solo para el visor de la cámara, que sigue oscuro. */
   --yellow-dim: #c9b800;
   --yellow-soft: #fffbe0;
+
+  /* Acento del tema. --red* se usa en todo el CSS heredado como color de
+     acción; cada tema lo redefine. Los errores usan --danger, que no cambia. */
+  --on-accent: #ffffff;
+  --accent-ink: var(--red);
+  --accent-line: #f3c9cc;
+  --on-ink: #ffffff;
+  --glass: rgba(255, 255, 255, 0.94);
+
+  --success-line: #cfe9da;
+  --warning-line: #f2dcbc;
+  --danger-line: #f3c9cc;
+  --info-line: #d3def7;
+
+  color-scheme: light;
 }
+
+/* ==========================================================================
+   Temas. Se eligen desde el botón de tema de la barra superior y se guardan
+   en este navegador (js/theme.js). Sin atributo = tema Monster (rojo).
+   ========================================================================== */
+html[data-theme="verde"] {
+  --red: #15803d;
+  --red-dark: #116632;
+  --red-soft: #e9f6ee;
+  --accent-ink: #15803d;
+  --accent-line: #c4e5d0;
+  --bg: #f5f7f5;
+  --surface-2: #f9fbf9;
+  --surface-3: #eef3ef;
+  --line: #e3e9e4;
+  --line-strong: #d0d9d2;
+}
+
+html[data-theme="rosado"] {
+  --red: #d6246e;
+  --red-dark: #b51a5b;
+  --red-soft: #fdeef4;
+  --accent-ink: #c41f64;
+  --accent-line: #f5c9da;
+  --bg: #faf6f8;
+  --surface-2: #fdf9fb;
+  --surface-3: #f6eef2;
+  --line: #eee3e8;
+  --line-strong: #dfd0d7;
+}
+
+html[data-theme="amarillo"] {
+  --red: #f5e400;
+  --red-dark: #e3d300;
+  --red-soft: #fffbd6;
+  --on-accent: #141414;
+  --accent-ink: #7a6b00;
+  --accent-line: #ece08a;
+  --bg: #f8f7f0;
+  --surface-2: #fcfbf5;
+  --surface-3: #f2f0e4;
+  --line: #e8e6d8;
+  --line-strong: #d7d4c2;
+}
+
+/* Gris formal: sin color de marca, esquinas más rectas. */
+html[data-theme="gris"] {
+  --red: #374151;
+  --red-dark: #1f2937;
+  --red-soft: #eef0f3;
+  --accent-ink: #374151;
+  --accent-line: #d3d8df;
+  --ink: #111827;
+  --ink-soft: #374151;
+  --muted: #6b7280;
+  --muted-light: #9ca3af;
+  --bg: #f3f4f6;
+  --surface-2: #f9fafb;
+  --surface-3: #eef0f3;
+  --line: #e2e5e9;
+  --line-strong: #cfd4da;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-xs: 4px;
+}
+
+html[data-theme="oscuro"] {
+  --red: #ef4444;
+  --red-dark: #dc2626;
+  --red-soft: rgba(239, 68, 68, 0.14);
+  --accent-ink: #f87171;
+  --accent-line: rgba(239, 68, 68, 0.35);
+
+  --ink: #f1f1ef;
+  --ink-soft: #d4d4d0;
+  --muted: #a1a19b;
+  --muted-light: #75756f;
+  --on-ink: #141414;
+  --bg: #0f0f10;
+  --surface: #18181a;
+  --surface-2: #1d1d20;
+  --surface-3: #26262a;
+  --line: #2c2c31;
+  --line-strong: #3b3b41;
+  --glass: rgba(24, 24, 26, 0.94);
+
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.12);
+  --success-line: rgba(74, 222, 128, 0.3);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --warning-line: rgba(251, 191, 36, 0.3);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-line: rgba(248, 113, 113, 0.32);
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.12);
+  --info-line: rgba(96, 165, 250, 0.3);
+  --yellow-soft: rgba(245, 228, 0, 0.12);
+
+  --ring: 0 0 0 3px rgba(255, 255, 255, 0.14);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+/* --------------------------------------------------------------------------
+   Tema oscuro: colores claros fijos de styles.css y theme.css pasados a
+   tokens. Generado por script; no editar a mano.
+   -------------------------------------------------------------------------- */
+:where(html[data-theme="oscuro"]) .icon-btn:hover {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .btn {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .btn-ghost:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) .btn-danger {
+  border-color: var(--danger-line);
+}
+
+:where(html[data-theme="oscuro"]) .btn-danger:hover {
+  background: var(--danger-soft);
+}
+
+:where(html[data-theme="oscuro"]) .input:disabled {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) input:disabled {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) select:disabled {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) tbody td {
+  border-bottom-color: var(--line);
+  border-top-color: var(--line);
+}
+
+:where(html[data-theme="oscuro"]) .badge-inactive {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .badge-vendido {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .scan-card {
+  border-color: var(--info-line);
+}
+
+:where(html[data-theme="oscuro"]) .scan-result {
+  background: var(--surface-2);
+}
+
+:where(html[data-theme="oscuro"]) .result-item {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .candidate-item {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .pos-item {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .cart-item {
+  background: var(--info-soft);
+}
+
+:where(html[data-theme="oscuro"]) .cart-static {
+  background: var(--surface-2);
+}
+
+:where(html[data-theme="oscuro"]) .cart-input {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .qty-control {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .qty-btn {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .qty-btn:hover {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .mixed-panel {
+  background: var(--surface-2);
+}
+
+:where(html[data-theme="oscuro"]) .cash-warning {
+  background: var(--danger-soft);
+}
+
+:where(html[data-theme="oscuro"]) .alert-card {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .alert-store {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .bar-list-track {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .width-option {
+  background: var(--surface);
+}
+
+:where(html[data-theme="oscuro"]) .width-option:has(input:checked) {
+  background: var(--danger-soft);
+}
+
+:where(html[data-theme="oscuro"]) .device-status {
+  background: var(--info-soft);
+}
+
+:where(html[data-theme="oscuro"]) .input:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) input[type="text"]:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) input[type="email"]:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) input[type="password"]:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) input[type="number"]:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) input[type="tel"]:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) input[type="search"]:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) input[type="date"]:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) select:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) textarea:hover {
+  border-color: var(--line-strong);
+}
+
+:where(html[data-theme="oscuro"]) .swal2-styled.swal2-cancel:hover {
+  border-color: var(--line-strong) !important;
+}
+
+:where(html[data-theme="oscuro"]) .quick-link {
+  border-bottom-color: var(--line);
+}
+
+:where(html[data-theme="oscuro"]) .debt-badge-vencida {
+  border-color: var(--danger-line);
+}
+
+:where(html[data-theme="oscuro"]) .debt-badge-pagada {
+  border-color: var(--success-line);
+}
+
+:where(html[data-theme="oscuro"]) .debt-progress {
+  background: var(--surface-3);
+}
+
+:where(html[data-theme="oscuro"]) .gar-badge-en_reparacion {
+  border-color: var(--info-line);
+}
+
+:where(html[data-theme="oscuro"]) .gar-badge-lista {
+  border-color: var(--warning-line);
+}
+
+:where(html[data-theme="oscuro"]) .gar-badge-entregado {
+  border-color: var(--success-line);
+}
+
+:where(html[data-theme="oscuro"]) .gar-badge-cambiado {
+  border-color: var(--success-line);
+}
+
+:where(html[data-theme="oscuro"]) .gar-badge-anulado {
+  border-color: var(--danger-line);
+}
+
+@media (min-width: 640px) {
+:where(html[data-theme="oscuro"]) .quick-link {
+  border-bottom-color: var(--line);
+}
+}
+
 
 /* --------------------------------------------------------------------------
    Base
@@ -261,7 +592,7 @@ td.text-right,
   top: 3px;
   right: 3px;
   border-color: var(--surface);
-  background: var(--red);
+  background: var(--danger);
   font-variant-numeric: tabular-nums;
 }
 
@@ -436,7 +767,7 @@ kbd {
 
 .nav-link.is-active svg {
   opacity: 1;
-  color: var(--red);
+  color: var(--accent-ink);
 }
 
 .nav-link.is-active::after {
@@ -629,14 +960,14 @@ kbd {
 .btn-primary {
   background: var(--red);
   border-color: var(--red);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: none;
 }
 
 .btn-primary:hover {
   background: var(--red-dark);
   border-color: var(--red-dark);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: none;
 }
 
@@ -644,14 +975,14 @@ kbd {
 .btn-secondary {
   background: var(--ink);
   border-color: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .btn-dark:hover,
 .btn-secondary:hover {
-  background: #2c2c2a;
-  border-color: #2c2c2a;
-  color: #fff;
+  background: var(--ink-soft);
+  border-color: var(--ink-soft);
+  color: var(--on-ink);
 }
 
 .btn-ghost,
@@ -670,7 +1001,7 @@ kbd {
 
 .btn-danger {
   background: var(--surface);
-  border-color: #efc3c6;
+  border-color: var(--danger-line);
   color: var(--danger);
 }
 
@@ -696,7 +1027,7 @@ kbd {
 }
 
 .btn-link {
-  color: var(--red);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -720,7 +1051,7 @@ kbd {
 }
 
 .required {
-  color: var(--red);
+  color: var(--danger);
 }
 
 .input,
@@ -880,25 +1211,25 @@ tbody tr:hover {
 
 .badge-success,
 .badge-active {
-  border-color: #cfe9da;
+  border-color: var(--success-line);
   background: var(--success-soft);
   color: var(--success);
 }
 
 .badge-warning {
-  border-color: #f2dcbc;
+  border-color: var(--warning-line);
   background: var(--warning-soft);
   color: var(--warning);
 }
 
 .badge-danger {
-  border-color: #f3c9cc;
+  border-color: var(--danger-line);
   background: var(--danger-soft);
   color: var(--danger);
 }
 
 .badge-info {
-  border-color: #d3def7;
+  border-color: var(--info-line);
   background: var(--info-soft);
   color: var(--info);
 }
@@ -927,26 +1258,26 @@ tbody tr:hover {
 }
 
 .notice-warning {
-  border-color: #f2dcbc;
+  border-color: var(--warning-line);
   background: var(--warning-soft);
   color: var(--warning);
 }
 
 .notice-danger,
 .notice-error {
-  border-color: #f3c9cc;
+  border-color: var(--danger-line);
   background: var(--danger-soft);
   color: var(--danger);
 }
 
 .notice-info {
-  border-color: #d3def7;
+  border-color: var(--info-line);
   background: var(--info-soft);
   color: var(--info);
 }
 
 .notice-success {
-  border-color: #cfe9da;
+  border-color: var(--success-line);
   background: var(--success-soft);
   color: var(--success);
 }
@@ -1129,6 +1460,7 @@ tbody tr:hover {
 .swal2-styled.swal2-confirm {
   border: 1px solid var(--red) !important;
   background: var(--red) !important;
+  color: var(--on-accent) !important;
 }
 
 .swal2-styled.swal2-confirm:hover {
@@ -1244,7 +1576,7 @@ tbody tr:hover {
 
 .cmdk-item:hover svg,
 .cmdk-item.is-active svg {
-  color: var(--red) !important;
+  color: var(--accent-ink) !important;
 }
 
 .cmdk-item-group,
@@ -1274,7 +1606,7 @@ tbody tr:hover {
    Barra inferior en el teléfono
    -------------------------------------------------------------------------- */
 .mobile-nav {
-  background: rgba(255, 255, 255, 0.96) !important;
+  background: var(--glass) !important;
   border-top: 1px solid var(--line) !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: saturate(1.4) blur(10px);
@@ -1300,7 +1632,7 @@ tbody tr:hover {
 }
 
 .mobile-nav-item.is-active svg {
-  color: var(--red);
+  color: var(--accent-ink);
 }
 
 /* --------------------------------------------------------------------------
@@ -1366,9 +1698,9 @@ tbody tr:hover {
 }
 
 .quick-link.is-primary .quick-icon {
-  border-color: #f3c9cc !important;
+  border-color: var(--accent-line) !important;
   background: var(--red-soft) !important;
-  color: var(--red) !important;
+  color: var(--accent-ink) !important;
 }
 
 .quick-title {
@@ -1543,7 +1875,7 @@ tbody tr:hover {
 
 .auth-error {
   padding: 10px 12px;
-  border: 1px solid #f3c9cc;
+  border: 1px solid var(--danger-line);
   border-radius: var(--radius-sm);
   background: var(--danger-soft);
   color: var(--danger);
@@ -1757,7 +2089,7 @@ tbody tr:hover {
 
 .debt-badge-pendiente,
 .gar-badge-recibida {
-  border-color: #f2dcbc;
+  border-color: var(--warning-line);
   background: var(--warning-soft);
   color: var(--warning);
 }
@@ -1800,7 +2132,7 @@ tbody tr:hover {
 
   .pos-mobile-cart-btn strong {
     font-family: var(--font-display) !important;
-    color: #fff !important;
+    color: var(--on-ink) !important;
   }
 }
 
@@ -1834,7 +2166,7 @@ tbody tr:hover {
 }
 
 .pos-item.is-in-cart {
-  border-color: #b9dfc8;
+  border-color: var(--success-line);
   background: var(--success-soft);
 }
 
@@ -1933,4 +2265,175 @@ tbody tr:hover {
 
 .width-option input {
   accent-color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   Selector de tema (barra superior)
+   -------------------------------------------------------------------------- */
+.theme-picker {
+  position: relative;
+}
+
+.theme-menu {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 248px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.theme-menu-title {
+  padding: 6px 8px 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.theme-option:hover,
+.theme-option:focus-visible {
+  background: var(--surface-3);
+}
+
+.theme-swatch {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--line);
+}
+
+.theme-option-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.theme-option-body strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.theme-option-body small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.theme-check {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+
+.theme-option.is-active .theme-check {
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Ajustes por tema que el token solo no resuelve
+   -------------------------------------------------------------------------- */
+/* Amarillo: el acento es claro, así que la marca activa del menú y los
+   rellenos se apoyan en tinta para no perder contraste. */
+html[data-theme="amarillo"] .nav-link.is-active svg,
+html[data-theme="amarillo"] .mobile-nav-item.is-active svg {
+  color: var(--ink);
+}
+
+html[data-theme="amarillo"] .nav-link.is-active {
+  background: var(--red-soft);
+}
+
+html[data-theme="amarillo"] .btn-primary {
+  border-color: #d9c900;
+}
+
+html[data-theme="amarillo"] .brand-mark {
+  background: #0a0a0b;
+}
+
+/* Oscuro: la placa del logo se separa del fondo y los SweetAlert se oscurecen. */
+html[data-theme="oscuro"] .brand-mark {
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+html[data-theme="oscuro"] .swal2-popup {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+}
+
+html[data-theme="oscuro"] .swal2-input,
+html[data-theme="oscuro"] .swal2-textarea,
+html[data-theme="oscuro"] .swal2-select {
+  border-color: var(--line-strong) !important;
+  background: var(--surface-2) !important;
+  color: var(--ink) !important;
+}
+
+html[data-theme="oscuro"] .swal2-validation-message {
+  background: var(--surface-2) !important;
+  color: var(--ink-soft) !important;
+}
+
+html[data-theme="oscuro"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a19b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+}
+
+html[data-theme="oscuro"] .theme-swatch {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px var(--line);
+}
+
+html[data-theme="oscuro"] .chart-bar-fill,
+html[data-theme="oscuro"] .bar-list-fill {
+  background: var(--ink-soft);
+}
+
+/* Gris formal: títulos un poco más contenidos. */
+html[data-theme="gris"] .page-head h1 {
+  font-weight: 600;
+}
+
+html[data-theme="oscuro"] select {
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+}
+
+html[data-theme="oscuro"] .chart-bar-track {
+  background: transparent;
+}
+
+/* El elemento activo del menú lleva el tinte del tema. */
+.nav-link.is-active {
+  background: var(--red-soft);
+}
+
+html[data-theme="gris"] .nav-link.is-active,
+html[data-theme="oscuro"] .nav-link.is-active {
+  background: var(--surface-3);
 }

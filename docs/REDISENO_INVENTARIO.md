@@ -496,3 +496,16 @@ Scripts: SweetAlert.js, camera-scanner.js, app.js, shell.js, alerts.js, warranti
 - button `#btn-save-claim`  Guardar y ticket
   - input[search] `#gar-search`
   - select `#gar-status`
+
+# Temas de color
+
+- Botón de paleta en la barra superior (`#btn-theme`, lo crea `js/theme.js`): Monster (rojo,
+  el de siempre), Verde, Rosado, Amarillo, Gris formal y Oscuro.
+- El tema se guarda en el navegador de cada equipo (`localStorage`, clave `monster-theme`),
+  no en el servidor. `js/theme.js` se carga en el `<head>` sin `defer` para aplicar el tema
+  antes de pintar.
+- Los temas viven en `css/ui.css` como bloques `html[data-theme="..."]` que redefinen los
+  tokens. Los errores y alertas siguen en rojo en todos los temas (`--danger`).
+- El bloque «Tema oscuro: colores claros fijos…» de `ui.css` se generó con un script que
+  pasa a tokens los colores claros escritos a mano en `styles.css` y `theme.css`. Etiquetas,
+  tickets e impresión quedan en blanco a propósito (son papel).

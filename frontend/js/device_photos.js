@@ -37,7 +37,10 @@
   }
 
   function progressText(device) {
-    return Math.min(device.photo_count, device.min_photos) + ' de ' + device.min_photos + ' fotos';
+    if (device.photo_count < device.min_photos) {
+      return device.photo_count + ' de ' + device.min_photos + ' fotos';
+    }
+    return device.photo_count + (device.photo_count === 1 ? ' foto' : ' fotos');
   }
 
   function phoneIcon() {
@@ -127,6 +130,16 @@
     const progress = el('photo-device-progress');
     progress.textContent = progressText(device);
     progress.className = 'badge ' + (device.pending ? 'badge-warning' : 'badge-success');
+
+    const full = device.photo_count >= device.max_photos;
+    document.querySelectorAll('.photo-pick').forEach(function (label) {
+      label.hidden = full;
+    });
+    el('photo-input-camera').disabled = full;
+    el('photo-input-gallery').disabled = full;
+    el('photo-limit-hint').textContent = full
+      ? 'Ya tiene las ' + device.max_photos + ' fotos permitidas. Borra una si quieres cambiarla.'
+      : 'Mínimo ' + device.min_photos + ' y máximo ' + device.max_photos + ' fotos por equipo.';
 
     const notice = el('photo-device-notice');
     if (device.pending) {
@@ -245,8 +258,14 @@
   }
 
   async function uploadFiles(fileList) {
-    const files = Array.prototype.slice.call(fileList || []);
+    let files = Array.prototype.slice.call(fileList || []);
     if (!files.length || !local.device || local.uploading) return;
+    const room = local.device.max_photos - local.device.photo_count;
+    if (files.length > room) {
+      App.toast('Solo caben ' + room + (room === 1 ? ' foto más' : ' fotos más') + '. Se suben las primeras.', 'warning');
+      files = files.slice(0, Math.max(room, 0));
+      if (!files.length) return;
+    }
     local.uploading = true;
     const status = el('photo-upload-status');
     const deviceId = local.device.id;

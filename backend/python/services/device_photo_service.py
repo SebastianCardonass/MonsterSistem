@@ -21,7 +21,7 @@ from utils.errors import ApiError
 from utils.permissions import resolve_store_filter
 
 MIN_PHOTOS = 2
-MAX_PHOTOS = 12
+MAX_PHOTOS = 4
 MAX_BYTES = 7 * 1024 * 1024
 
 _SIGNATURES = (
@@ -110,6 +110,7 @@ def _device_row(device: Device, store_name: Optional[str], valid_count: int, cov
         "photos_requested_at": _iso(device.photos_requested_at),
         "photo_count": int(valid_count or 0),
         "min_photos": MIN_PHOTOS,
+        "max_photos": MAX_PHOTOS,
         "pending": required and device.status != "vendido" and int(valid_count or 0) < MIN_PHOTOS,
         "cover_url": cover,
         "created_at": _iso(device.created_at),
@@ -209,10 +210,7 @@ def get_device(db: Session, actor: User, device_id: int) -> dict:
             }
         )
     cover = items[-1]["url"] if items else None
-    return _device_row(device, store.name if store else None, valid, cover) | {
-        "photos": items,
-        "max_photos": MAX_PHOTOS,
-    }
+    return _device_row(device, store.name if store else None, valid, cover) | {"photos": items}
 
 
 def upload_photo(db: Session, actor: User, device_id: int, data: bytes) -> dict:
@@ -223,14 +221,14 @@ def upload_photo(db: Session, actor: User, device_id: int, data: bytes) -> dict:
         raise ApiError("La foto pesa demasiado (máximo 7 MB).", 413)
     content_type, extension = _detect_type(data)
 
-    current = db.execute(
-        select(func.count(DevicePhoto.id)).where(
-            DevicePhoto.device_id == device.id, DevicePhoto.deleted_at.is_(None)
-        )
-    ).scalar_one()
+    current_filter = [DevicePhoto.device_id == device.id, DevicePhoto.deleted_at.is_(None)]
+    if device.photos_requested_at is not None:
+        # Las fotos de un ingreso anterior no cuentan para el máximo.
+        current_filter.append(DevicePhoto.created_at >= device.photos_requested_at)
+    current = db.execute(select(func.count(DevicePhoto.id)).where(*current_filter)).scalar_one()
     if int(current or 0) >= MAX_PHOTOS:
         raise ApiError(
-            f"Este equipo ya tiene {MAX_PHOTOS} fotos. Borra alguna antes de subir otra.", 422
+            f"Cada equipo admite máximo {MAX_PHOTOS} fotos. Borra una antes de subir otra.", 422
         )
 
     key = f"equipos/{device.id}/{uuid.uuid4().hex}.{extension}"

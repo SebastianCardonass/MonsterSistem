@@ -3090,3 +3090,8 @@ body.swal2-toast-shown .swal2-container {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* Telegram en Configuración: los botones bajan de línea en pantallas angostas. */
+#telegram-card .row {
+  flex-wrap: wrap;
+}

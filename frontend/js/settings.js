@@ -250,7 +250,7 @@
     showButton('btn-telegram-unlink', status.linked);
     const hint = el('telegram-hint');
     if (hint) {
-      hint.textContent = 'Cada administrador vincula su propio chat. El superadministrador recibe los avisos de todas las tiendas.';
+      hint.textContent = '';
     }
   }
 

@@ -3095,3 +3095,70 @@ body.swal2-toast-shown .swal2-container {
 #telegram-card .row {
   flex-wrap: wrap;
 }
+
+/* --------------------------------------------------------------------------
+   Menú lateral: se oculta y aparece con un deslizamiento suave.
+   Las animaciones se activan con el primer clic del botón de menú (clase
+   nav-anim en <html>), así al cargar la página el menú ya está en su sitio.
+   También corren con "reducir movimiento" del sistema (Windows con los
+   efectos de animación apagados), que si no deja el menú saltando de golpe.
+   -------------------------------------------------------------------------- */
+:root {
+  --nav-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --nav-dur: 0.36s;
+}
+
+html:not(.nav-anim) .sidebar,
+html:not(.nav-anim) .main {
+  transition: none !important;
+}
+
+html.nav-anim .sidebar {
+  transition: transform var(--nav-dur) var(--nav-ease),
+    box-shadow var(--nav-dur) ease !important;
+}
+
+/* Fondo oscuro del cajón en celular: fundido al abrir y al cerrar. */
+.sidebar-overlay {
+  animation: none !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease !important;
+}
+
+.sidebar-overlay.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (min-width: 900px) {
+  html.nav-anim .main {
+    transition: margin-left var(--nav-dur) var(--nav-ease) !important;
+  }
+
+  /* El contenido del menú se desvanece un poco antes de que el menú salga
+     y vuelve a aparecer cuando ya está entrando. */
+  html.nav-anim .sidebar .nav-link,
+  html.nav-anim .sidebar .nav-group-label,
+  html.nav-anim .sidebar .sidebar-store,
+  html.nav-anim .sidebar .sidebar-footer {
+    transition: opacity 0.22s ease 0.08s, transform 0.3s var(--nav-ease) 0.06s,
+      background 0.12s ease, color 0.12s ease !important;
+  }
+
+  html.nav-anim body.sidebar-collapsed .sidebar .nav-link,
+  html.nav-anim body.sidebar-collapsed .sidebar .nav-group-label,
+  html.nav-anim body.sidebar-collapsed .sidebar .sidebar-store,
+  html.nav-anim body.sidebar-collapsed .sidebar .sidebar-footer {
+    transition: opacity 0.14s ease, transform 0.24s var(--nav-ease),
+      background 0.12s ease, color 0.12s ease !important;
+  }
+
+  body.sidebar-collapsed .sidebar .nav-link,
+  body.sidebar-collapsed .sidebar .nav-group-label,
+  body.sidebar-collapsed .sidebar .sidebar-store,
+  body.sidebar-collapsed .sidebar .sidebar-footer {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}

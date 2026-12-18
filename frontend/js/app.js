@@ -231,11 +231,30 @@
       }
     }
 
+    // El fondo oscuro del cajón (celular) entra y sale con un fundido; se
+    // oculta del todo cuando termina para no tapar la página.
+    let overlayTimer = null;
+    function showOverlay(show) {
+      if (!overlay) return;
+      window.clearTimeout(overlayTimer);
+      if (show) {
+        overlay.hidden = false;
+        void overlay.offsetWidth;
+        overlay.classList.add('is-visible');
+        return;
+      }
+      overlay.classList.remove('is-visible');
+      if (overlay.hidden) return;
+      overlayTimer = window.setTimeout(function () {
+        overlay.hidden = true;
+      }, 300);
+    }
+
     function setSidebar(open) {
       if (!sidebar) return;
       sidebar.classList.toggle('is-open', open);
       document.body.classList.toggle('nav-open', open && !isDesktop());
-      if (overlay) overlay.hidden = !open || isDesktop();
+      showOverlay(open && !isDesktop());
       syncMenuButton();
     }
 
@@ -244,12 +263,15 @@
       document.body.classList.toggle('sidebar-collapsed', collapsed);
       saveSidebarPreference(collapsed);
       document.body.classList.remove('nav-open');
-      if (overlay) overlay.hidden = true;
+      showOverlay(false);
       syncMenuButton();
     }
 
     if (menuButton) {
       menuButton.addEventListener('click', function () {
+        // La animación del menú se activa con el primer clic: al cargar la
+        // página el menú aparece ya en su sitio, sin deslizarse.
+        document.documentElement.classList.add('nav-anim');
         if (isDesktop()) {
           toggleDesktopSidebar();
           return;

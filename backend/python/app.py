@@ -178,13 +178,11 @@ def create_app() -> Flask:
 
     @app.get("/media/<path:key>")
     def local_media(key: str):
-        # Solo en desarrollo: sin R2 configurado las fotos viven en UPLOADS_DIR.
+        # Fotos guardadas en UPLOADS_DIR mientras R2 no estaba configurado.
         actor = get_current_user()
         if actor is None:
             return redirect("/login")
-        if photo_storage.r2_enabled() or not device_photo_service.local_photo_key_allowed(
-            get_db(), actor, key
-        ):
+        if not device_photo_service.local_photo_key_allowed(get_db(), actor, key):
             return _send_page("404.html"), 404
         path = photo_storage.local_file(key)
         if not path.is_file():

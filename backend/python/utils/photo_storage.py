@@ -4,8 +4,8 @@ En producción las fotos van a Cloudflare R2 (API compatible con S3) y en la
 base solo se guarda la llave del objeto y su URL pública. Las peticiones se
 firman con AWS Signature V4 usando solo la librería estándar, sin boto3.
 
-Sin R2 configurado (desarrollo local) se guardan en Config.UPLOADS_DIR y se
-sirven desde /media/<llave> solo con sesión iniciada.
+Sin R2 configurado se guardan en Config.UPLOADS_DIR y se sirven desde
+/media/<llave> solo con sesión iniciada; siguen visibles después de activar R2.
 """
 
 from __future__ import annotations
@@ -140,12 +140,12 @@ def save(key: str, data: bytes, content_type: str) -> str:
 
 
 def delete(key: str) -> None:
-    if r2_enabled():
-        _r2_request("DELETE", key)
-        return
     path = _local_path(key)
     if path.exists():
         path.unlink()
+        return
+    if r2_enabled():
+        _r2_request("DELETE", key)
 
 
 def local_file(key: str) -> Path:

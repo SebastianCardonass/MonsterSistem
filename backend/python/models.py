@@ -185,6 +185,20 @@ class DevicePhoto(Base):
     deleted_at = _deleted_at()
 
 
+class VitrinaLink(Base):
+    __tablename__ = "vitrina_links"
+
+    id = _id()
+    store_id = Column(BigInteger, nullable=False)
+    token = Column(String(64), nullable=False)
+    label = Column(String(80))
+    created_by = Column(BigInteger)
+    created_at = _created_at()
+    revoked_at = Column(DateTime(timezone=True))
+    last_viewed_at = Column(DateTime(timezone=True))
+    view_count = Column(Integer, nullable=False, server_default="0")
+
+
 class Setting(Base):
     __tablename__ = "settings"
 

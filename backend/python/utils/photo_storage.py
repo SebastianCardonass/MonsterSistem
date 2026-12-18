@@ -148,5 +148,20 @@ def delete(key: str) -> None:
         _r2_request("DELETE", key)
 
 
+def read(key: str, url: str) -> bytes:
+    """Bytes de una foto, esté en disco (subida antes de R2) o en R2."""
+    path = _local_path(key)
+    if path.is_file():
+        return path.read_bytes()
+    if not url.startswith(("https://", "http://")):
+        raise ApiError("La foto no está disponible.", 404)
+    request = Request(url, headers={"User-Agent": "monster-pos"})
+    try:
+        with urlopen(request, timeout=30) as response:
+            return response.read()
+    except (HTTPError, URLError) as error:
+        raise ApiError("No se pudo descargar la foto. Intenta de nuevo.", 502) from error
+
+
 def local_file(key: str) -> Path:
     return _local_path(key)

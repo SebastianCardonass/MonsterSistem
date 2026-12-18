@@ -246,6 +246,23 @@ CREATE TABLE device_photos (
 
 CREATE INDEX device_photos_device_idx ON device_photos (device_id) WHERE deleted_at IS NULL;
 
+-- Vitrina pública: enlaces secretos por tienda para mostrar equipos a clientes.
+CREATE TABLE vitrina_links (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    store_id    BIGINT       NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    token       VARCHAR(64)  NOT NULL,
+    label       VARCHAR(80),
+    created_by  BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    revoked_at  TIMESTAMPTZ,
+    last_viewed_at TIMESTAMPTZ,
+    view_count  INTEGER      NOT NULL DEFAULT 0,
+    CONSTRAINT vitrina_links_token_chk CHECK (char_length(token) >= 32)
+);
+
+CREATE UNIQUE INDEX vitrina_links_token_unique ON vitrina_links (token);
+CREATE INDEX vitrina_links_store_idx ON vitrina_links (store_id) WHERE revoked_at IS NULL;
+
 -- Consecutivos de SKU y código de barras compartidos por equipos y productos.
 CREATE TABLE code_sequences (
     code_type   VARCHAR(20) PRIMARY KEY,

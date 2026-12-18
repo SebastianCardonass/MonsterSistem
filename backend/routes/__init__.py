@@ -23,6 +23,7 @@ from .sales import sales_bp
 from .settings import settings_bp
 from .stores import stores_bp
 from .users import users_bp
+from .vitrina import vitrina_bp
 from .warranties import warranties_bp
 
 
@@ -52,3 +53,4 @@ def register_blueprints(app) -> None:
     app.register_blueprint(settings_bp)
     app.register_blueprint(devices_bp)
     app.register_blueprint(device_photos_bp)
+    app.register_blueprint(vitrina_bp)

@@ -301,6 +301,104 @@
   }
 
   // -------------------------------------------------------------------------
+  // Vitrina para clientes (solo administradores)
+  // -------------------------------------------------------------------------
+  function vitrinaUrl(link) {
+    return window.location.origin + link.path;
+  }
+
+  function renderLinks(links) {
+    const host = el('vitrina-links');
+    if (!links.length) {
+      host.innerHTML = '<p class="empty-state">Todavía no hay enlaces activos para esta tienda.</p>';
+      return;
+    }
+    host.innerHTML = links.map(function (link) {
+      const url = vitrinaUrl(link);
+      const wa = 'https://wa.me/?text=' + encodeURIComponent('Mira los equipos disponibles en ' + link.store_name + ': ' + url);
+      const meta = [
+        link.store_name,
+        'creado ' + App.formatDateTime(link.created_at),
+        link.view_count + (link.view_count === 1 ? ' visita' : ' visitas'),
+      ].join(' · ');
+      return (
+        '<div class="vitrina-link">' +
+          '<div class="vitrina-link-text">' +
+            '<input type="text" readonly value="' + esc(url) + '" aria-label="Enlace de la vitrina" data-select-link>' +
+            '<span class="muted small">' + esc(meta) + '</span>' +
+          '</div>' +
+          '<div class="vitrina-link-actions">' +
+            '<button class="btn btn-sm" type="button" data-copy-link="' + esc(url) + '">Copiar</button>' +
+            '<a class="btn btn-sm" href="' + esc(url) + '" target="_blank" rel="noopener">Abrir</a>' +
+            '<a class="btn btn-sm" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-revoke-link="' + link.id + '">Desactivar</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  async function loadLinks() {
+    if (!App.isAdmin()) return;
+    el('vitrina-card').hidden = false;
+    const links = await App.api(App.withStoreQuery('/api/vitrina/links'));
+    renderLinks(links || []);
+  }
+
+  async function copyText(text) {
+    try {
+      await window.navigator.clipboard.writeText(text);
+    } catch (error) {
+      const input = document.createElement('textarea');
+      input.value = text;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      input.remove();
+    }
+    App.toast('Enlace copiado.');
+  }
+
+  async function createLink() {
+    if (App.isSuper() && !App.currentStoreId()) {
+      App.fire({ icon: 'info', title: 'Elige una tienda', text: 'Arriba, en «Tienda», escoge la tienda cuya vitrina quieres compartir.' });
+      return;
+    }
+    const link = await App.api('/api/vitrina/links', {
+      method: 'POST',
+      body: { store_id: App.currentStoreId() },
+    });
+    await loadLinks();
+    await copyText(vitrinaUrl(link));
+  }
+
+  async function revokeLink(linkId) {
+    const confirmed = await App.confirm({
+      title: '¿Desactivar este enlace?',
+      text: 'Quien lo tenga ya no podrá ver la vitrina. Puedes generar uno nuevo cuando quieras.',
+      confirmText: 'Desactivar',
+    });
+    if (!confirmed) return;
+    await App.api('/api/vitrina/links/' + linkId, { method: 'DELETE' });
+    App.toast('Enlace desactivado.');
+    await loadLinks();
+  }
+
+  function bindVitrina() {
+    el('btn-vitrina-create').addEventListener('click', function () {
+      createLink().catch(App.showError);
+    });
+    el('vitrina-links').addEventListener('click', function (event) {
+      const copy = event.target.closest('[data-copy-link]');
+      if (copy) copyText(copy.getAttribute('data-copy-link'));
+      const revoke = event.target.closest('[data-revoke-link]');
+      if (revoke) revokeLink(revoke.getAttribute('data-revoke-link')).catch(App.showError);
+      const input = event.target.closest('[data-select-link]');
+      if (input) input.select();
+    });
+  }
+
+  // -------------------------------------------------------------------------
   // Eventos
   // -------------------------------------------------------------------------
   function bindEvents() {
@@ -359,8 +457,11 @@
     await App.initStorePicker('page-store', function () {
       if (local.device) closeDevice();
       else loadList().catch(App.showError);
+      loadLinks().catch(App.showError);
     });
     bindEvents();
+    bindVitrina();
+    loadLinks().catch(App.showError);
     const params = new URLSearchParams(window.location.search);
     const deviceId = params.get('device');
     await loadList();

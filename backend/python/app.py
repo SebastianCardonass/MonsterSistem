@@ -57,7 +57,7 @@ from utils.query import query_int  # noqa: E402
 from utils.responses import fail, ok  # noqa: E402
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-PUBLIC_PAGES = {"login.html", "offline.html"}
+PUBLIC_PAGES = {"login.html", "offline.html", "vitrina.html"}
 
 
 def create_app() -> Flask:
@@ -126,7 +126,7 @@ def create_app() -> Flask:
             return None
         if get_current_user() is not None:
             return None
-        if request.path.endswith(("/login.html", "/offline.html")):
+        if request.path.endswith(("/login.html", "/offline.html", "/vitrina.html")):
             return None
         return redirect("/login")
 
@@ -175,6 +175,14 @@ def create_app() -> Flask:
     @app.get("/fotos-equipos")
     def device_photos_page():
         return _send_page("device_photos.html")
+
+    @app.get("/vitrina/<token>")
+    def vitrina_page(token: str):
+        # Página pública: el token se valida en la API; aquí solo se sirve el HTML.
+        response = _send_page("vitrina.html")
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
 
     @app.get("/media/<path:key>")
     def local_media(key: str):

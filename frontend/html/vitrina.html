@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>Equipos disponibles · MONSTER</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/vitrina.css?v=20261218c">
+</head>
+<body>
+  <header class="vt-top">
+    <div class="vt-wrap vt-top-row">
+      <span class="vt-brand">
+        <span class="vt-mark" aria-hidden="true"></span>
+        <span>
+          <strong id="vt-store-name">MONSTER</strong>
+          <small id="vt-store-meta">Equipos disponibles</small>
+        </span>
+      </span>
+      <a class="vt-btn vt-btn-light" id="vt-whatsapp" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a>
+    </div>
+  </header>
+
+  <main class="vt-wrap vt-main" id="main-content">
+    <section class="vt-head">
+      <h1>Equipos disponibles</h1>
+      <p id="vt-summary">Cargando equipos…</p>
+    </section>
+
+    <section class="vt-filters" aria-label="Filtros" hidden id="vt-filters">
+      <label class="vt-search">
+        <span class="vt-sr">Buscar</span>
+        <input type="search" id="vt-search" placeholder="Buscar marca o modelo" autocomplete="off">
+      </label>
+      <label class="vt-sort">
+        <span class="vt-sr">Ordenar</span>
+        <select id="vt-sort">
+          <option value="name">Marca y modelo</option>
+          <option value="price-asc">Precio: menor a mayor</option>
+          <option value="price-desc">Precio: mayor a menor</option>
+        </select>
+      </label>
+      <div class="vt-chips" id="vt-categories" role="group" aria-label="Categorías"></div>
+    </section>
+
+    <section class="vt-grid" id="vt-grid" aria-live="polite"></section>
+    <p class="vt-empty" id="vt-empty" hidden></p>
+  </main>
+
+  <footer class="vt-wrap vt-foot">
+    <p>Precios en pesos colombianos. Sujetos a disponibilidad.</p>
+  </footer>
+
+  <div class="vt-viewer" id="vt-viewer" role="dialog" aria-modal="true" aria-labelledby="vt-viewer-title" hidden>
+    <div class="vt-viewer-bar">
+      <strong id="vt-viewer-title">Fotos</strong>
+      <span id="vt-viewer-count"></span>
+      <button class="vt-icon-btn" id="vt-viewer-close" type="button" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="vt-viewer-stage">
+      <button class="vt-icon-btn vt-nav" id="vt-viewer-prev" type="button" aria-label="Foto anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <img id="vt-viewer-img" alt="">
+      <button class="vt-icon-btn vt-nav" id="vt-viewer-next" type="button" aria-label="Foto siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="vt-viewer-actions">
+      <a class="vt-btn vt-btn-light" id="vt-download-one" href="#">Descargar esta foto</a>
+      <a class="vt-btn vt-btn-primary" id="vt-download-all" href="#">Descargar todas</a>
+    </div>
+  </div>
+
+  <script src="/js/vitrina.js?v=20261218b" defer></script>
+</body>
+</html>

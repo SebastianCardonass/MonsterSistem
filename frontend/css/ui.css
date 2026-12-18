@@ -3032,3 +3032,61 @@ html:not([data-theme]) .topbar .brand-mark {
     gap: 8px;
   }
 }
+
+/* Vitrina para clientes */
+.vitrina-links {
+  display: grid;
+  gap: 10px;
+}
+
+.vitrina-links > .empty-state {
+  margin: 0;
+}
+
+.vitrina-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.vitrina-link-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vitrina-link-text input {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.vitrina-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .vitrina-link {
+    grid-template-columns: 1fr;
+  }
+
+  .vitrina-link-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Los avisos cortos (toast) nunca oscurecen la pantalla. */
+body.swal2-toast-shown .swal2-container {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

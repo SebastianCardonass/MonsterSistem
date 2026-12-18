@@ -43,11 +43,17 @@
         cls: device.condition === 'nuevo' ? 'is-new' : (device.condition === 'recibido' ? 'is-used' : ''),
       });
     }
+    if (device.battery_percent != null) {
+      list.push({ text: 'Batería ' + device.battery_percent + '%', cls: 'is-battery' });
+    } else if (device.condition === 'nuevo') {
+      list.push({ text: 'Batería 100%', cls: 'is-battery' });
+    } else if (device.has_battery) {
+      list.push({ text: 'Batería —', cls: 'is-battery' });
+    }
     const storage = device.storage_gb || device.memory_gb;
     if (storage) list.push({ text: storage >= 1024 && storage % 1024 === 0 ? (storage / 1024) + ' TB' : storage + ' GB' });
     if (device.ram_gb) list.push({ text: device.ram_gb + ' GB RAM' });
     if (device.color) list.push({ text: device.color });
-    if (device.battery_percent != null) list.push({ text: 'Batería ' + device.battery_percent + '%' });
     if (device.sim_type) list.push({ text: SIM[device.sim_type] || device.sim_type });
     if (device.screen_inches) list.push({ text: String(device.screen_inches).replace('.', ',') + '"' });
     if (device.processor) list.push({ text: device.processor });

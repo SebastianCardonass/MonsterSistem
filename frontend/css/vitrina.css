@@ -292,6 +292,7 @@ body {
 
 .vt-specs li.is-used { background: #fdf4e7; color: #8a4505; }
 .vt-specs li.is-new { background: #e9f7ee; color: #17663a; }
+.vt-specs li.is-battery { background: #e8f1fb; color: #1d4f8a; font-weight: 600; }
 
 .vt-actions {
   display: grid;

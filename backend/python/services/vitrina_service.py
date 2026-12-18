@@ -141,7 +141,7 @@ def _active_link(db: Session, token: str) -> tuple[VitrinaLink, Store]:
 
 def _visible_devices_stmt(store_id: int):
     return (
-        select(Device, Category.name)
+        select(Device, Category.name, Category.has_battery)
         .join(Category, Category.id == Device.category_id)
         .where(
             Device.store_id == store_id,
@@ -167,7 +167,7 @@ def public_catalog(db: Session, token: str) -> dict:
     devices = db.execute(
         _visible_devices_stmt(store.id).order_by(Device.brand.asc(), Device.model.asc(), Device.id.asc())
     ).all()
-    device_ids = [device.id for device, _ in devices]
+    device_ids = [row[0].id for row in devices]
     photos_by_device: dict[int, list[dict]] = {}
     if device_ids:
         rows = db.execute(
@@ -185,7 +185,7 @@ def public_catalog(db: Session, token: str) -> dict:
             photos_by_device.setdefault(photo.device_id, []).append({"id": photo.id, "url": url})
 
     items = []
-    for device, category_name in devices:
+    for device, category_name, has_battery in devices:
         photos = photos_by_device.get(device.id)
         if not photos:
             continue
@@ -201,6 +201,7 @@ def public_catalog(db: Session, token: str) -> dict:
                 "storage_gb": device.storage_gb,
                 "ram_gb": device.ram_gb,
                 "battery_percent": device.battery_percent,
+                "has_battery": bool(has_battery),
                 "sim_type": device.sim_type,
                 "screen_inches": float(device.screen_inches) if device.screen_inches is not None else None,
                 "processor": device.processor,

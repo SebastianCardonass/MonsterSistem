@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const VERSION = 'monster-20271218b';
+const VERSION = 'monster-20271218c';
 const STATIC_CACHE = VERSION + '-static';
 const OFFLINE_URL = '/offline';
 
@@ -66,6 +66,7 @@ self.addEventListener('fetch', function (event) {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/api/') === 0) return;
+  if (url.pathname.indexOf('/media/') === 0) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

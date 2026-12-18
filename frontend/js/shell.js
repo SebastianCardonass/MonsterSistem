@@ -16,6 +16,7 @@
     '/catalogo': '<path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/><path d="M6.5 9h2"/><path d="M15.5 9h2"/>',
     '/inventario': '<path d="M3 8 12 3l9 5v8l-9 5-9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
     '/compras-usados': '<path d="M7 7h10l2 12H5z"/><path d="M9 7a3 3 0 0 1 6 0"/><path d="M9 13h6"/>',
+    '/fotos-equipos': '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
     '/proveedores': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/>',
     '/deudas': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h3"/>',
     '/ventas': '<path d="M3 6h18l-1.5 9h-15z"/><path d="M8 6V4h8v2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
@@ -42,7 +43,7 @@
 
   var GROUPS = [
     { id: 'operacion', label: 'Operación', routes: ['/home', '/dashboard', '/caja', '/ventas', '/ventas/historial', '/reportes'] },
-    { id: 'inventario', label: 'Inventario', routes: ['/catalogo', '/inventario', '/compras-usados', '/etiquetas', '/dispositivos'] },
+    { id: 'inventario', label: 'Inventario', routes: ['/catalogo', '/inventario', '/compras-usados', '/fotos-equipos', '/etiquetas', '/dispositivos'] },
     { id: 'servicio', label: 'Servicio', routes: ['/mantenimientos', '/garantias', '/tecnicos', '/prestamos'] },
     { id: 'administracion', label: 'Administración', routes: ['/proveedores', '/deudas', '/tiendas', '/usuarios', '/configuracion'] },
   ];
@@ -479,8 +480,45 @@
     sync();
   }
 
+  // -------------------------------------------------------------------------
+  // Contador de equipos sin fotos junto al enlace del menú
+  // -------------------------------------------------------------------------
+  function setPhotosCount(count) {
+    var link = linkFor('/fotos-equipos');
+    if (!link) return;
+    var badge = link.querySelector('.nav-count');
+    if (!count) {
+      if (badge) badge.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'nav-count';
+      link.appendChild(badge);
+    }
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.setAttribute('aria-label', count + ' equipos sin fotos');
+  }
+
+  function loadPhotosCount() {
+    var App = window.App;
+    if (!App || typeof App.initShell !== 'function') return;
+    document.addEventListener('monster:photos-pending', function (event) {
+      setPhotosCount(Number(event.detail) || 0);
+    });
+    App.initShell().then(function (session) {
+      if (!session) return;
+      var allowed = ['inventory', 'inventory_view', 'purchases_used'].some(App.can);
+      if (!allowed) return;
+      return App.api('/api/device-photos/pending-count').then(function (data) {
+        setPhotosCount((data && data.pending_count) || 0);
+      });
+    }).catch(function () { /* el contador es opcional */ });
+  }
+
   function init() {
     groupNavigation();
+    loadPhotosCount();
     addSearchButton();
     buildMobileNav();
     watchNavigation();

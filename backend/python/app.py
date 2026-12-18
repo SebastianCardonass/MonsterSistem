@@ -42,7 +42,14 @@ from werkzeug.middleware.proxy_fix import ProxyFix  # noqa: E402
 from config import Config, FRONTEND_DIR, validate_config  # noqa: E402
 from database import get_db, init_app as init_database  # noqa: E402
 from routes import register_blueprints  # noqa: E402
-from services import invoice_service, maintenance_service, sales_service, warranty_service  # noqa: E402
+from services import (  # noqa: E402
+    device_photo_service,
+    invoice_service,
+    maintenance_service,
+    sales_service,
+    warranty_service,
+)
+from utils import photo_storage  # noqa: E402
 from utils.auth import get_current_user  # noqa: E402
 from utils.errors import ApiError  # noqa: E402
 from utils.labels import payment_label  # noqa: E402
@@ -164,6 +171,27 @@ def create_app() -> Flask:
     @app.get("/compras-usados")
     def used_purchases_page():
         return _send_page("purchases.html")
+
+    @app.get("/fotos-equipos")
+    def device_photos_page():
+        return _send_page("device_photos.html")
+
+    @app.get("/media/<path:key>")
+    def local_media(key: str):
+        # Solo en desarrollo: sin R2 configurado las fotos viven en UPLOADS_DIR.
+        actor = get_current_user()
+        if actor is None:
+            return redirect("/login")
+        if photo_storage.r2_enabled() or not device_photo_service.local_photo_key_allowed(
+            get_db(), actor, key
+        ):
+            return _send_page("404.html"), 404
+        path = photo_storage.local_file(key)
+        if not path.is_file():
+            return _send_page("404.html"), 404
+        response = send_file(path, max_age=0)
+        response.headers["Cache-Control"] = "private, max-age=86400"
+        return response
 
     @app.get("/etiquetas")
     def labels_page():
@@ -444,7 +472,7 @@ def create_app() -> Flask:
             "default-src 'self'; "
             "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; "
+            f"img-src 'self' data: blob:{(' ' + photo_storage.public_origin()) if photo_storage.public_origin() else ''}; "
             "font-src 'self' data:; "
             "connect-src 'self'; "
             "object-src 'none'; "

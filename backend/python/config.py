@@ -57,6 +57,15 @@ class Config:
 
     JSON_SORT_KEYS: bool = False
     MAX_CONTENT_LENGTH: int = 8 * 1024 * 1024  # 8 MB (fotos/importaciones futuras)
+    # Fotos de equipos en Cloudflare R2 (API compatible con S3).
+    R2_ACCOUNT_ID: str = os.getenv("R2_ACCOUNT_ID", "").strip()
+    R2_ACCESS_KEY_ID: str = os.getenv("R2_ACCESS_KEY_ID", "").strip()
+    R2_SECRET_ACCESS_KEY: str = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
+    R2_BUCKET: str = os.getenv("R2_BUCKET", "").strip()
+    # URL pública del bucket (dominio propio o https://pub-xxxx.r2.dev), sin "/" final.
+    R2_PUBLIC_URL: str = os.getenv("R2_PUBLIC_URL", "").strip().rstrip("/")
+    # Sin R2 configurado (desarrollo local) las fotos se guardan en esta carpeta.
+    UPLOADS_DIR: Path = Path(os.getenv("UPLOADS_DIR") or (PROJECT_ROOT / "uploads"))
 
 
 def validate_config() -> None:

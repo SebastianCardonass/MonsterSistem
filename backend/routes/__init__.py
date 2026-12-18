@@ -10,6 +10,7 @@ from .capital import capital_bp
 from .dashboard import dashboard_bp
 from .debts import debts_bp
 from .device_catalog import device_catalog_bp
+from .device_photos import device_photos_bp
 from .devices import devices_bp
 from .health import health_bp
 from .inventory import inventory_bp
@@ -50,3 +51,4 @@ def register_blueprints(app) -> None:
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(devices_bp)
+    app.register_blueprint(device_photos_bp)

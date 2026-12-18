@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 import unicodedata
 from typing import Iterable, Optional
 
@@ -159,6 +160,7 @@ def reactivate_device(
         setattr(device, key, value)
     device.store_id = store_id
     device.status = "en_stock"
+    device.photos_requested_at = datetime.now(timezone.utc)
     metadata = {
         "reentry": True,
         "previous_status": "vendido",

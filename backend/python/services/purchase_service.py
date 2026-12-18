@@ -23,7 +23,7 @@ from models import (
     User,
 )
 from services.catalog_service import get_category
-from services import code_service
+from services import code_service, device_photo_service
 from services.device_identity import (
     assert_reactivable,
     category_kind,
@@ -493,6 +493,7 @@ def create_used_purchase(db: Session, actor: User, data: dict[str, Any]) -> dict
                 created_by=actor.id,
                 **fields,
             )
+            device_photo_service.request_photos(device)
             db.add(device)
             db.flush()
             code_service.assign_device_codes(db, device)

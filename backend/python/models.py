@@ -163,9 +163,25 @@ class Device(Base):
     ram_gb = Column(Integer)
     storage_gb = Column(Integer)
     screen_inches = Column(Numeric(4, 1))
+    photos_requested_at = Column(DateTime(timezone=True))
     created_by = Column(BigInteger)
     created_at = _created_at()
     updated_at = _updated_at()
+    deleted_at = _deleted_at()
+
+
+class DevicePhoto(Base):
+    __tablename__ = "device_photos"
+
+    id = _id()
+    device_id = Column(BigInteger, nullable=False)
+    store_id = Column(BigInteger, nullable=False)
+    object_key = Column(String(200), nullable=False)
+    url = Column(Text, nullable=False)
+    content_type = Column(String(40), nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    uploaded_by = Column(BigInteger)
+    created_at = _created_at()
     deleted_at = _deleted_at()
 
 

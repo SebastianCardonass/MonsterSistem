@@ -221,3 +221,37 @@ curl -fsS --max-time 10 --resolve monsterpos.xyz:443:127.0.0.1 https://monsterpo
 Si el VPS tampoco responde por SSH, consulta el [estado de OpenCloud](https://status.opencloud.host/).
 Tras recuperar el acceso, comprueba si el arranque anterior terminó con un
 apagado normal y revisa la hora de recuperación de PostgreSQL.
+
+---
+
+## Fotos de equipos (Cloudflare R2)
+
+Las fotos que se suben en **Fotos de equipos** (`/fotos-equipos`) se guardan en
+un bucket de Cloudflare R2; la base de datos solo guarda la llave y la URL de
+cada foto (tabla `device_photos`).
+
+1. En Cloudflare → R2, crea el bucket (por ejemplo `monster-fotos`) y actívale
+   acceso público con un dominio propio (`fotos.monsterpos.xyz`) o el dominio
+   `r2.dev`.
+2. En R2 → *Manage API tokens*, crea un token con permiso **Object Read & Write**
+   solo para ese bucket.
+3. Agrega al `.env` del servidor:
+
+   ```ini
+   R2_ACCOUNT_ID=<id de la cuenta de Cloudflare>
+   R2_ACCESS_KEY_ID=<access key del token>
+   R2_SECRET_ACCESS_KEY=<secret del token>
+   R2_BUCKET=monster-fotos
+   R2_PUBLIC_URL=https://fotos.monsterpos.xyz
+   ```
+
+4. Aplica la migración y recarga el servicio:
+
+   ```bash
+   cd /srv/monster
+   runuser -u monster -- .venv/bin/python backend/db/migrations/apply_migration.py backend/db/migrations/20261218_add_device_photos.sql
+   systemctl reload monster
+   ```
+
+Sin las variables `R2_*` (desarrollo local) las fotos se guardan en `./uploads`
+y se sirven desde `/media/...` solo con sesión iniciada.

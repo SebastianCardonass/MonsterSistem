@@ -42,3 +42,5 @@ exports/
 /monster_update.tar.gz
 /scratch/
 /.obsidian/
+# Fotos subidas por los usuarios
+/uploads/

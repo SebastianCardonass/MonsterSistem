@@ -193,6 +193,7 @@ CREATE TABLE devices (
     ram_gb          INTEGER,
     storage_gb      INTEGER,
     screen_inches   NUMERIC(4,1),
+    photos_requested_at TIMESTAMPTZ,
     created_by      BIGINT REFERENCES users(id) ON DELETE RESTRICT,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -223,6 +224,27 @@ CREATE INDEX devices_repair_pending_idx ON devices (store_id)
     WHERE repair_pending AND deleted_at IS NULL;
 CREATE INDEX devices_debt_pending_idx ON devices (store_id)
     WHERE debt_pending AND deleted_at IS NULL;
+
+CREATE INDEX devices_photos_requested_idx ON devices (store_id)
+    WHERE photos_requested_at IS NOT NULL AND deleted_at IS NULL;
+
+-- Fotos de equipos: se exigen al ingresar un equipo y se suben desde el celular.
+CREATE TABLE device_photos (
+    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    device_id    BIGINT       NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    store_id     BIGINT       NOT NULL REFERENCES stores(id) ON DELETE RESTRICT,
+    object_key   VARCHAR(200) NOT NULL,
+    url          TEXT         NOT NULL,
+    content_type VARCHAR(40)  NOT NULL,
+    size_bytes   INTEGER      NOT NULL,
+    uploaded_by  BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    deleted_at   TIMESTAMPTZ,
+    CONSTRAINT device_photos_type_chk CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+    CONSTRAINT device_photos_size_chk CHECK (size_bytes > 0)
+);
+
+CREATE INDEX device_photos_device_idx ON device_photos (device_id) WHERE deleted_at IS NULL;
 
 -- Consecutivos de SKU y código de barras compartidos por equipos y productos.
 CREATE TABLE code_sequences (

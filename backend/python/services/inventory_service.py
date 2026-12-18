@@ -23,7 +23,7 @@ from models import (
     Store,
     User,
 )
-from services import capital_service, cash_service, code_service, debt_service
+from services import capital_service, cash_service, code_service, debt_service, device_photo_service
 from services.catalog_service import get_category, get_product
 from services.device_identity import (
     assert_reactivable,
@@ -734,6 +734,7 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
         status="en_stock",
         **fields,
     )
+    device_photo_service.request_photos(device)
     db.add(device)
     db.flush()
     code_service.assign_device_codes(db, device)

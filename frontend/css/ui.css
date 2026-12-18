@@ -2829,3 +2829,206 @@ html:not([data-theme]) .topbar .brand-mark {
 .brand-mark svg {
   display: none;
 }
+
+/* ==========================================================================
+   Fotos de equipos
+   ========================================================================== */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tab .badge {
+  margin-left: 6px;
+}
+
+.photo-device-list {
+  display: grid;
+  gap: 8px;
+}
+
+.photo-device {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.photo-device:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.photo-device:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.photo-device-cover {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--radius-xs, 6px);
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+.photo-device-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-device-cover svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.photo-device-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.photo-device-body > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-device-status {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.photo-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.photo-pick {
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  cursor: pointer;
+}
+
+.photo-pick svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.photo-grid > .empty-state {
+  grid-column: 1 / -1;
+}
+
+.photo-item {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.photo-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+
+.photo-item.is-old img {
+  opacity: 0.55;
+}
+
+.photo-item figcaption {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px 10px;
+}
+
+.photo-item figcaption .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-item figcaption .btn {
+  width: 100%;
+}
+
+.nav-link .nav-count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warning, #b45309);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .photo-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-device {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .photo-device-cover {
+    width: 48px;
+    height: 48px;
+  }
+
+  .photo-device-status {
+    grid-column: 2;
+    justify-items: start;
+    grid-auto-flow: column;
+    justify-content: start;
+  }
+
+  .photo-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}

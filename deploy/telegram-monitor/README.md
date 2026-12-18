@@ -12,6 +12,7 @@ Además de `/status`, el Worker reenvía a MONSTER (`MONSTER_TELEGRAM_URL`, `/ap
 
 - Avisos automáticos: venta (con productos, cliente, pago, retoma y utilidad), venta anulada, garantía nueva, cambio de equipo por garantía y compra de usados. El superadministrador los recibe de todas las tiendas; el administrador, de la suya.
 - `/cuadre`: ventas del día, medios de pago, caja (base, entradas, salidas, efectivo esperado y diferencia al cierre) y la lista de ventas del día.
+- `/buscar iphone 14`: equipos disponibles (en stock, en servicio o prestados) y productos con existencias que coincidan con marca, modelo, color, memoria, IMEI o SKU, con precio, costo y tienda.
 - `/reporte`: botones Hoy, Ayer, Últimos 7 días, Esta semana, Este mes, Mes anterior y Últimos 30 días; también `/reporte 2026-12-01 2026-12-15` o `/reporte 01/12 15/12`.
 
 Al desplegar esta versión del Worker, el primer Cron amplía el webhook para recibir botones (`callback_query`) y publica el menú de comandos. Si MONSTER no responde, el Worker avisa en el chat en vez de reintentar.

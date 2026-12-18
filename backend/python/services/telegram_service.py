@@ -39,6 +39,7 @@ from config import Config
 from models import (
     CatalogProduct,
     Device,
+    StockLevel,
     Purchase,
     Sale,
     SaleItem,
@@ -70,7 +71,7 @@ REPORT_OPTIONS = (
     ("mesant", "Mes anterior"),
     ("30d", "Últimos 30 días"),
 )
-CONDITION_LABELS = {"nuevo": "Nuevo", "usado": "Usado", "exhibicion": "Exhibición"}
+CONDITION_LABELS = {"nuevo": "Nuevo", "usado": "Usado", "recibido": "Usado", "exhibicion": "Exhibición"}
 WARRANTY_STATUS_LABELS = {
     "recibida": "Recibida",
     "en_reparacion": "En reparación",
@@ -637,6 +638,7 @@ HELP_TEXT = (
     "/cuadre — cuadre de hoy: ventas, pagos y caja\n"
     "/reporte — reporte de ventas; elige los días con los botones\n"
     "/reporte 2026-12-01 2026-12-15 — rango exacto (también 01/12 15/12)\n"
+    "/buscar iphone 14 — equipos y productos disponibles que coincidan\n"
     "/status — estado del servidor\n"
     "/ayuda — esta ayuda\n\n"
     "Los avisos de ventas, garantías y compras de usados llegan solos."
@@ -926,6 +928,129 @@ def cuadre_text(db: Session, actor: User) -> str:
     return "\n".join(parts)
 
 
+DEVICE_STATUS_LABELS = {
+    "en_stock": "En stock",
+    "en_servicio": "En servicio",
+    "prestado": "Prestado",
+}
+SEARCH_DEVICE_LIMIT = 25
+SEARCH_PRODUCT_LIMIT = 15
+
+
+def _like_terms(text: str) -> list[str]:
+    terms = [term for term in re.split(r"\s+", text.strip()) if term][:6]
+    return ["%" + term.replace("\\", "").replace("%", "").replace("_", "\\_") + "%" for term in terms]
+
+
+def search_text(db: Session, actor: User, query: str) -> str:
+    query = (query or "").strip()[:80]
+    if len(query) < 2:
+        return "Escribe qué buscas, por ejemplo: <code>/buscar iphone 14</code> o los últimos dígitos del IMEI."
+    stores = {store.id: store for store in _stores_for(db, actor)}
+    if not stores:
+        return "No tienes una tienda asignada."
+    terms = _like_terms(query)
+
+    # Los números cortos (12, 128) solo se buscan en marca, modelo, color y
+    # memoria; los códigos (IMEI, SKU) solo con 4 dígitos o más, para que
+    # "iphone 12" no traiga equipos cuyo IMEI contiene 12.
+    words = [term for term in re.split(r"\s+", query) if term][:6]
+
+    def matches(text_fields, code_fields):
+        text_hay = func.concat_ws(" ", *text_fields)
+        code_hay = func.concat_ws(" ", *code_fields)
+        conditions = []
+        for word, term in zip(words, terms):
+            if word.isdigit() and len(word) >= 4:
+                conditions.append(text_hay.ilike(term) | code_hay.ilike(term))
+            elif word.isdigit():
+                # Número corto: palabra completa ("12" no coincide con "128").
+                conditions.append(text_hay.op("~*")(r"\m" + word + r"\M"))
+            elif any(ch.isdigit() for ch in word):
+                conditions.append(text_hay.ilike(term) | code_hay.ilike(term))
+            else:
+                conditions.append(text_hay.ilike(term))
+        return conditions
+
+    device_filters = [
+        Device.store_id.in_(list(stores)),
+        Device.status.in_(list(DEVICE_STATUS_LABELS)),
+        *matches(
+            (Device.brand, Device.model, Device.color,
+             func.concat(Device.memory_gb, "gb"), func.concat(Device.memory_gb, " gb")),
+            (Device.imei, Device.sku, Device.serial_number, Device.barcode),
+        ),
+    ]
+    if hasattr(Device, "deleted_at"):
+        device_filters.append(Device.deleted_at.is_(None))
+    device_total = db.execute(select(func.count(Device.id)).where(*device_filters)).scalar_one()
+    devices = db.scalars(
+        select(Device)
+        .where(*device_filters)
+        .order_by(
+            (Device.status != "en_stock"), Device.brand, Device.model, Device.memory_gb, Device.sale_price
+        )
+        .limit(SEARCH_DEVICE_LIMIT)
+    ).all()
+
+    product_filters = [
+        StockLevel.store_id.in_(list(stores)),
+        StockLevel.quantity > 0,
+        CatalogProduct.is_active.is_(True),
+        *matches((CatalogProduct.brand, CatalogProduct.name), (CatalogProduct.sku, CatalogProduct.barcode)),
+    ]
+    if hasattr(CatalogProduct, "deleted_at"):
+        product_filters.append(CatalogProduct.deleted_at.is_(None))
+    product_query = (
+        select(CatalogProduct, StockLevel)
+        .join(StockLevel, StockLevel.catalog_product_id == CatalogProduct.id)
+        .where(*product_filters)
+    )
+    product_total = db.execute(
+        select(func.count()).select_from(product_query.subquery())
+    ).scalar_one()
+    products = db.execute(
+        product_query.order_by(CatalogProduct.name).limit(SEARCH_PRODUCT_LIMIT)
+    ).all()
+
+    if not device_total and not product_total:
+        return f"🔎 No encontré nada disponible para «{_e(query)}»."
+
+    many_stores = len(stores) > 1
+    lines = [f"🔎 <b>{_e(query)}</b> · {device_total} equipos, {product_total} productos"]
+    if devices:
+        lines += ["", "<b>Equipos</b>"]
+        for device in devices:
+            specs = _device_specs({
+                "memory_gb": device.memory_gb,
+                "color": device.color,
+                "condition": device.condition,
+                "battery_percent": device.battery_percent,
+            })
+            head = f"• <b>{_e(device.brand)} {_e(device.model)}</b>" + (f" · {specs}" if specs else "")
+            detail = [f"IMEI {_e(device.imei)}", f"<b>{_money(device.sale_price)}</b>", f"costo {_money(device.purchase_price)}"]
+            status = DEVICE_STATUS_LABELS.get(device.status, device.status)
+            if device.repair_pending:
+                status += ", pendiente de reparación"
+            detail.append(_e(status))
+            if many_stores:
+                detail.append(_e(stores[device.store_id].name))
+            lines.append(head + "\n   " + " · ".join(detail))
+        if device_total > len(devices):
+            lines.append(f"…y {device_total - len(devices)} equipos más. Escribe algo más preciso para ver menos.")
+    if products:
+        lines += ["", "<b>Productos</b>"]
+        for product, level in products:
+            name = f"{product.brand} {product.name}".strip() if product.brand else product.name
+            line = f"• {_e(name)} — {int(level.quantity)} und · {_money(product.suggested_price)}"
+            if many_stores:
+                line += f" · {_e(stores[level.store_id].name)}"
+            lines.append(line)
+        if product_total > len(products):
+            lines.append(f"…y {product_total - len(products)} productos más.")
+    return "\n".join(lines)
+
+
 def _reply(chat_id: int, text: str, reply_markup: Optional[dict] = None) -> None:
     send_message(chat_id, text, reply_markup)
 
@@ -1014,6 +1139,8 @@ def handle_update(db: Session, update: dict) -> None:
         _reply(chat_id, cuadre_text(db, actor))
     elif command == "/reporte":
         _handle_report_command(db, actor, chat_id, args)
+    elif command == "/buscar":
+        _reply(chat_id, search_text(db, actor, " ".join(args)))
     elif command == "/status":
         _reply(chat_id, "🟢 MONSTER está operativo: la aplicación y la base de datos responden.")
     elif command in ("/start", "/ayuda", "/help"):

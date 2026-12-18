@@ -127,10 +127,11 @@ function hasWebhookSecret(request, expected) {
   return difference === 0;
 }
 
-const BOT_SETUP_KEY = "bot-setup-v2";
+const BOT_SETUP_KEY = "bot-setup-v3";
 const BOT_COMMANDS = [
   { command: "cuadre", description: "Cuadre de hoy: ventas, pagos y caja" },
   { command: "reporte", description: "Reporte de ventas por días" },
+  { command: "buscar", description: "Buscar equipos y productos, ej: /buscar iphone 14" },
   { command: "status", description: "Estado del servidor" },
   { command: "ayuda", description: "Ver los comandos" },
 ];

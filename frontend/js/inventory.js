@@ -610,6 +610,47 @@
       }).join('')
       : '<tr><td colspan="10" class="empty-state"><strong>Sin gastos ni deudas del negocio</strong>Registra gastos o deudas del negocio cuando los necesites.</td></tr>';
     panel.hidden = false;
+    applyPersonalCollapsed(rows);
+  }
+
+  // Lista de gastos del negocio plegable: el estado se recuerda en este navegador.
+  const PERSONAL_COLLAPSED_KEY = 'monster.personalListCollapsed';
+
+  function isPersonalCollapsed() {
+    try { return localStorage.getItem(PERSONAL_COLLAPSED_KEY) === '1'; } catch (_) { return false; }
+  }
+
+  function setPersonalCollapsed(collapsed) {
+    try { localStorage.setItem(PERSONAL_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
+    applyPersonalCollapsed();
+  }
+
+  function applyPersonalCollapsed(rows) {
+    const list = el('personal-list');
+    const toggle = el('btn-personal-toggle');
+    const summary = el('personal-collapsed-summary');
+    if (!list || !toggle) return;
+    const visibleRows = rows || personal.rows.filter(function (row) {
+      return row.capital_type === capital.type;
+    });
+    const collapsed = isPersonalCollapsed();
+    const count = visibleRows.length;
+    list.hidden = collapsed;
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    toggle.textContent = collapsed ? 'Mostrar lista (' + count + ')' : 'Ocultar lista';
+    if (summary) {
+      if (collapsed) {
+        const pending = visibleRows.filter(function (row) {
+          return row.expense_type === 'deuda' && (row.balance || 0) > 0;
+        });
+        const pendingTotal = pending.reduce(function (sum, row) { return sum + (row.balance || 0); }, 0);
+        summary.textContent = count + (count === 1 ? ' registro oculto' : ' registros ocultos') +
+          (pending.length
+            ? ' · ' + pending.length + (pending.length === 1 ? ' deuda pendiente' : ' deudas pendientes') + ' por ' + App.formatMoney(pendingTotal)
+            : ' · sin deudas pendientes');
+      }
+      summary.hidden = !collapsed;
+    }
   }
 
   async function loadPersonal(force) {
@@ -2286,6 +2327,12 @@
     if (btnAddDebt) {
       btnAddDebt.addEventListener('click', function () {
         addBusinessDebt().catch(App.showError);
+      });
+    }
+    const btnPersonalToggle = el('btn-personal-toggle');
+    if (btnPersonalToggle) {
+      btnPersonalToggle.addEventListener('click', function () {
+        setPersonalCollapsed(!isPersonalCollapsed());
       });
     }
     const personalTbody = el('personal-tbody');

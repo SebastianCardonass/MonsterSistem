@@ -188,9 +188,11 @@
             <a href="/reportes?tab=personal" class="btn btn-ghost btn-sm" id="btn-personal-reports-link">Ver reportes de gastos</a>
             <button class="btn btn-primary btn-sm" id="btn-personal-add" type="button">+ Agregar gasto</button>
             <button class="btn btn-dark btn-sm" id="btn-debt-add" type="button">+ Agregar deuda</button>
+            <button class="btn btn-ghost btn-sm" id="btn-personal-toggle" type="button" aria-controls="personal-list" aria-expanded="true">Ocultar lista</button>
           </div>
         </div>
-        <div class="table-wrap is-cards">
+        <p class="personal-collapsed-summary text-muted" id="personal-collapsed-summary" style="margin:0;padding:4px 0 0;font-size:14px" hidden></p>
+        <div class="table-wrap is-cards" id="personal-list">
           <table>
             <thead>
               <tr>
@@ -440,7 +442,7 @@
   <script src="/js/shell.js?v=20261218a" defer></script>
   <script src="/js/alerts.js?v=20261104g" defer></script>
   <script src="/js/device-catalog.js?v=20261105i" defer></script>
-  <script src="/js/inventory.js?v=20261209a" defer></script>
+  <script src="/js/inventory.js?v=20261218p" defer></script>
   <script src="/js/pwa.js?v=20261108b" defer></script>
 </body>
 </html>

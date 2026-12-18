@@ -6,6 +6,16 @@ El estado y los avisos pendientes se conservan entre ejecuciones. Si Telegram re
 
 El comando `/status` responde en el chat privado vinculado después de una comprobación nueva del mismo endpoint. La solicitud manual funciona por separado del contador de fallos del Cron. El webhook exige el encabezado secreto de Telegram y verifica el chat antes de responder.
 
+## Avisos y comandos de administradores
+
+Además de `/status`, el Worker reenvía a MONSTER (`MONSTER_TELEGRAM_URL`, `/api/telegram/update`) los comandos de cualquier chat privado y los botones de `/reporte`. El reenvío va firmado con HMAC-SHA256 usando el token del bot como clave, así que el servidor necesita el mismo token en `/srv/monster/.env` como `TELEGRAM_BOT_TOKEN`. MONSTER responde solo a chats vinculados por un administrador desde **Configuración → Telegram**.
+
+- Avisos automáticos: venta (con productos, cliente, pago, retoma y utilidad), venta anulada, garantía nueva, cambio de equipo por garantía y compra de usados. El superadministrador los recibe de todas las tiendas; el administrador, de la suya.
+- `/cuadre`: ventas del día, medios de pago, caja (base, entradas, salidas, efectivo esperado y diferencia al cierre) y la lista de ventas del día.
+- `/reporte`: botones Hoy, Ayer, Últimos 7 días, Esta semana, Este mes, Mes anterior y Últimos 30 días; también `/reporte 2026-12-01 2026-12-15` o `/reporte 01/12 15/12`.
+
+Al desplegar esta versión del Worker, el primer Cron amplía el webhook para recibir botones (`callback_query`) y publica el menú de comandos. Si MONSTER no responde, el Worker avisa en el chat en vez de reintentar.
+
 ## Activación
 
 1. Crea un bot para MONSTER con `@BotFather` en Telegram.

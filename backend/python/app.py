@@ -107,6 +107,9 @@ def create_app() -> Flask:
             return None
         if request.endpoint == "auth.login":
             return None
+        # Webhook de Telegram: llega del Worker sin cookies y va firmado con HMAC.
+        if request.endpoint == "telegram.update":
+            return None
 
         cookie_token = request.cookies.get(Config.CSRF_COOKIE_NAME)
         header_token = request.headers.get(Config.CSRF_HEADER_NAME)

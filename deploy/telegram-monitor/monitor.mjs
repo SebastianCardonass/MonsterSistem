@@ -127,7 +127,95 @@ function hasWebhookSecret(request, expected) {
   return difference === 0;
 }
 
-export async function handleTelegramWebhook(request, env, reply) {
+const BOT_SETUP_KEY = "bot-setup-v2";
+const BOT_COMMANDS = [
+  { command: "cuadre", description: "Cuadre de hoy: ventas, pagos y caja" },
+  { command: "reporte", description: "Reporte de ventas por días" },
+  { command: "status", description: "Estado del servidor" },
+  { command: "ayuda", description: "Ver los comandos" },
+];
+
+async function telegramCall(env, method, payload, request) {
+  try {
+    const response = await request(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      redirect: "manual",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const body = await response.json();
+    return response.ok && body?.ok === true ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+// Amplía el webhook para recibir los botones de /reporte y publica el menú de
+// comandos. Se hace una sola vez desde el Cron, con el mismo secreto del webhook.
+export async function ensureBotSetup(storage, env, request = (url, options) => fetch(url, options)) {
+  if (!env.TELEGRAM_WEBHOOK_SECRET || (await storage.get(BOT_SETUP_KEY))) return null;
+  const info = await telegramCall(env, "getWebhookInfo", {}, request);
+  const url = info?.result?.url;
+  if (!url || !url.endsWith("/telegram/webhook")) return "El webhook del bot no está registrado";
+  const allowed = info.result.allowed_updates ?? [];
+  if (!allowed.includes("callback_query")) {
+    const set = await telegramCall(env, "setWebhook", {
+      url,
+      secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+      allowed_updates: ["message", "callback_query"],
+      max_connections: 1,
+    }, request);
+    if (!set) return "Telegram no confirmó la actualización del webhook";
+  }
+  if (!(await telegramCall(env, "setMyCommands", { commands: BOT_COMMANDS }, request))) {
+    return "Telegram no confirmó el menú de comandos";
+  }
+  await storage.put(BOT_SETUP_KEY, true);
+  return null;
+}
+
+async function signBody(token, body) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(token),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Reenvía a MONSTER los comandos de los administradores (/cuadre, /reporte,
+// vinculación y botones). La firma usa el token del bot, que ambos conocen.
+export async function forwardToMonster(env, body, chatId, request = (url, options) => fetch(url, options)) {
+  let delivered = false;
+  try {
+    const response = await request(env.MONSTER_TELEGRAM_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Monster-Signature": await signBody(env.TELEGRAM_BOT_TOKEN, body),
+      },
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(25000),
+    });
+    delivered = response.ok;
+  } catch {
+    delivered = false;
+  }
+  if (!delivered && chatId) {
+    await telegramCall(env, "sendMessage", {
+      chat_id: chatId,
+      text: "⚠️ MONSTER no respondió en este momento. Intenta de nuevo en un minuto o usa /status.",
+    }, request);
+  }
+  return delivered;
+}
+
+export async function handleTelegramWebhook(request, env, reply, forward = forwardToMonster) {
   if (request.method !== "POST" || new URL(request.url).pathname !== "/telegram/webhook") {
     return new Response(null, { status: 404 });
   }
@@ -135,25 +223,38 @@ export async function handleTelegramWebhook(request, env, reply) {
     return new Response(null, { status: 403 });
   }
 
+  let body;
   let update;
   try {
-    update = await request.json();
+    body = await request.text();
+    update = JSON.parse(body);
   } catch {
     return new Response(null, { status: 400 });
   }
-  const message = update?.message;
-  if (!Number.isSafeInteger(update?.update_id) || message?.chat?.type !== "private" ||
-      String(message.chat.id) !== env.TELEGRAM_CHAT_ID ||
-      typeof message.text !== "string" || message.text.trim().toLowerCase() !== "/status") {
-    return new Response(null, { status: 204 });
+  if (!Number.isSafeInteger(update?.update_id)) return new Response(null, { status: 204 });
+
+  const message = update.message;
+  const callback = update.callback_query;
+  const chat = message?.chat ?? callback?.message?.chat;
+  if (chat?.type !== "private") return new Response(null, { status: 204 });
+
+  const command = typeof message?.text === "string"
+    ? message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase()
+    : "";
+  if (command === "/status" && String(chat.id) === env.TELEGRAM_CHAT_ID) {
+    try {
+      const error = await reply(update.update_id);
+      if (!error) return new Response(null, { status: 204 });
+      console.warn(error);
+    } catch {
+      console.warn("No se pudo procesar el comando /status");
+    }
+    return new Response(null, { status: 503 });
   }
 
-  try {
-    const error = await reply(update.update_id);
-    if (!error) return new Response(null, { status: 204 });
-    console.warn(error);
-  } catch {
-    console.warn("No se pudo procesar el comando /status");
+  if ((command.startsWith("/") || callback) && env.MONSTER_TELEGRAM_URL) {
+    await forward(env, body, chat.id);
   }
-  return new Response(null, { status: 503 });
+  // Si MONSTER no responde, el usuario ya recibió el aviso: no se reintenta.
+  return new Response(null, { status: 204 });
 }

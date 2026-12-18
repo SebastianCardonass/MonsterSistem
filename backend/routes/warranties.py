@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint
 
 from database import get_db
-from services import warranty_service
+from services import telegram_service, warranty_service
 from utils.auth import get_current_user, login_required
 from utils.permissions import require_permission
 from utils.query import query_int, query_text
@@ -80,6 +80,7 @@ def create_claim():
     db = get_db()
     claim = warranty_service.create_claim(db, actor, get_json_object())
     db.commit()
+    telegram_service.notify_warranty(db, claim)
     return ok(claim, status=201)
 
 
@@ -146,4 +147,5 @@ def exchange_device(claim_id: int):
     db = get_db()
     claim = warranty_service.exchange_device(db, actor, claim_id, get_json_object())
     db.commit()
+    telegram_service.notify_warranty(db, claim, exchange=True)
     return ok(claim)

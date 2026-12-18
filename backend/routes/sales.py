@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint
 
 from database import get_db
-from services import sales_service
+from services import sales_service, telegram_service
 from utils.auth import get_current_user, login_required
 from utils.permissions import require_permission
 from utils.query import query_int, query_text
@@ -78,6 +78,7 @@ def create_sale():
     db = get_db()
     sale = sales_service.create_sale(db, actor, get_json_object())
     db.commit()
+    telegram_service.notify_sale(db, sale)
     return ok(sale, status=201)
 
 
@@ -98,4 +99,5 @@ def cancel_sale(sale_id: int):
     db = get_db()
     sale = sales_service.cancel_sale(db, actor, sale_id, get_json_object())
     db.commit()
+    telegram_service.notify_sale_cancelled(db, sale)
     return ok(sale)

@@ -220,6 +220,110 @@
   }
 
   // -----------------------------------------------------------------------
+  // Telegram
+  // -----------------------------------------------------------------------
+  function showButton(id, visible) {
+    const button = el(id);
+    if (button) button.hidden = !visible;
+  }
+
+  function renderTelegram(status) {
+    const badge = el('telegram-badge');
+    let message;
+    if (!status.configured) {
+      message = 'El bot todavía no está configurado en el servidor.';
+    } else if (status.linked) {
+      message = 'Vinculado' + (status.telegram_username ? ' como @' + status.telegram_username : '') +
+        '. Recibes avisos de ' + (status.scope || 'tu tienda').toLowerCase() + '.';
+    } else {
+      message = 'Pulsa «Vincular Telegram», abre el enlace en tu celular y toca Iniciar en el bot.';
+    }
+    setText('telegram-status', message);
+    if (badge) {
+      badge.textContent = status.linked ? 'Vinculado' : 'Sin vincular';
+      badge.className = 'badge ' + (status.linked ? 'badge-active' : 'badge-info');
+    }
+    showButton('btn-telegram-link', status.configured);
+    const linkButton = el('btn-telegram-link');
+    if (linkButton) linkButton.textContent = status.linked ? 'Vincular otro chat' : 'Vincular Telegram';
+    showButton('btn-telegram-test', status.configured && status.linked);
+    showButton('btn-telegram-unlink', status.linked);
+    const hint = el('telegram-hint');
+    if (hint) {
+      hint.textContent = 'Cada administrador vincula su propio chat. El superadministrador recibe los avisos de todas las tiendas.';
+    }
+  }
+
+  async function loadTelegram() {
+    if (!el('telegram-card')) return;
+    try {
+      renderTelegram(await App.api('/api/telegram/link'));
+    } catch (error) {
+      setText('telegram-status', 'No se pudo consultar el estado de Telegram.');
+    }
+  }
+
+  async function linkTelegram() {
+    const button = el('btn-telegram-link');
+    if (button) button.disabled = true;
+    try {
+      const result = await App.api('/api/telegram/link', { method: 'POST' });
+      window.open(result.url, '_blank', 'noopener');
+      setText(
+        'telegram-status',
+        'Se abrió Telegram. Toca Iniciar en @' + result.bot_username +
+          '. El enlace vence en ' + result.expires_in_minutes + ' minutos.'
+      );
+      const hint = el('telegram-hint');
+      if (hint) {
+        hint.innerHTML = 'Si no se abrió, usa este enlace: <a href="' + App.escapeHtml(result.url) +
+          '" target="_blank" rel="noopener">' + App.escapeHtml(result.url) + '</a>';
+      }
+      pollTelegram(0);
+    } catch (error) {
+      await App.showError(error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  // Revisa unos minutos si el chat ya quedó vinculado, sin recargar la página.
+  function pollTelegram(attempt) {
+    if (attempt > 40) return;
+    window.setTimeout(async function () {
+      try {
+        const status = await App.api('/api/telegram/link');
+        if (status.linked && status.linked_at && Date.now() - Date.parse(status.linked_at) < 20 * 60 * 1000) {
+          renderTelegram(status);
+          App.toast('Telegram vinculado.', 'success');
+          return;
+        }
+      } catch (error) {
+        return;
+      }
+      pollTelegram(attempt + 1);
+    }, 5000);
+  }
+
+  async function testTelegram() {
+    try {
+      await App.api('/api/telegram/test', { method: 'POST' });
+      App.toast('Mensaje de prueba enviado.', 'success');
+    } catch (error) {
+      await App.showError(error);
+    }
+  }
+
+  async function unlinkTelegram() {
+    try {
+      renderTelegram(await App.api('/api/telegram/link', { method: 'DELETE' }));
+      App.toast('Telegram desvinculado.', 'success');
+    } catch (error) {
+      await App.showError(error);
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // Eventos
   // -----------------------------------------------------------------------
   function bindEvents() {
@@ -253,6 +357,15 @@
 
     const labelSelect = el('settings-label-size');
     if (labelSelect) labelSelect.addEventListener('change', updateLabelHint);
+
+    [
+      ['btn-telegram-link', linkTelegram],
+      ['btn-telegram-test', testTelegram],
+      ['btn-telegram-unlink', unlinkTelegram],
+    ].forEach(function (pair) {
+      const button = el(pair[0]);
+      if (button) button.addEventListener('click', pair[1]);
+    });
   }
 
   async function boot() {
@@ -265,6 +378,7 @@
         loadSettings().catch(App.showError);
       });
       bindEvents();
+      loadTelegram();
       await loadSettings();
     } catch (error) {
       await App.showError(error);

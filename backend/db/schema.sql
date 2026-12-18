@@ -263,6 +263,28 @@ CREATE TABLE vitrina_links (
 CREATE UNIQUE INDEX vitrina_links_token_unique ON vitrina_links (token);
 CREATE INDEX vitrina_links_store_idx ON vitrina_links (store_id) WHERE revoked_at IS NULL;
 
+-- Telegram: chats vinculados por administrador y updates ya procesados.
+CREATE TABLE telegram_links (
+    id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id           BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    chat_id           BIGINT,
+    telegram_username VARCHAR(64),
+    link_code         VARCHAR(40),
+    code_expires_at   TIMESTAMPTZ,
+    linked_at         TIMESTAMPTZ,
+    created_at        TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX telegram_links_user_unique ON telegram_links (user_id);
+CREATE UNIQUE INDEX telegram_links_chat_unique ON telegram_links (chat_id) WHERE chat_id IS NOT NULL;
+CREATE UNIQUE INDEX telegram_links_code_unique ON telegram_links (link_code) WHERE link_code IS NOT NULL;
+
+CREATE TABLE telegram_updates (
+    update_id   BIGINT PRIMARY KEY,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Consecutivos de SKU y código de barras compartidos por equipos y productos.
 CREATE TABLE code_sequences (
     code_type   VARCHAR(20) PRIMARY KEY,

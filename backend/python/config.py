@@ -66,6 +66,11 @@ class Config:
     R2_PUBLIC_URL: str = os.getenv("R2_PUBLIC_URL", "").strip().rstrip("/")
     # Sin R2 configurado (desarrollo local) las fotos se guardan en esta carpeta.
     UPLOADS_DIR: Path = Path(os.getenv("UPLOADS_DIR") or (PROJECT_ROOT / "uploads"))
+    # Bot de Telegram (BotFather). Sin token no se envían avisos ni se
+    # aceptan comandos; el resto de la aplicación funciona igual.
+    TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    # Opcional: si falta, se consulta una vez con getMe.
+    TELEGRAM_BOT_USERNAME: str = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
 
 
 def validate_config() -> None:

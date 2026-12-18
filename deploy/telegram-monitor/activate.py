@@ -100,7 +100,7 @@ def register_webhook(token, webhook_url, secret):
     result = telegram(token, "setWebhook", {
         "url": webhook_url,
         "secret_token": secret,
-        "allowed_updates": ["message"],
+        "allowed_updates": ["message", "callback_query"],
         "max_connections": 1,
     })
     if result is not True or telegram(token, "getWebhookInfo", {}).get("url") != webhook_url:

@@ -6,6 +6,7 @@ preview_urls = false
 
 [vars]
 MONSTER_HEALTH_URL = "https://monsterpos.xyz/api/health"
+MONSTER_TELEGRAM_URL = "https://monsterpos.xyz/api/telegram/update"
 
 [triggers]
 crons = ["* * * * *"]

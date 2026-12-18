@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { handleTelegramWebhook, replyWithStatus, runCheck } from "./monitor.mjs";
+import { ensureBotSetup, handleTelegramWebhook, replyWithStatus, runCheck } from "./monitor.mjs";
 
 export class Monitor extends DurableObject {
   async check(scheduledTime) {
@@ -12,6 +12,8 @@ export class Monitor extends DurableObject {
       }
     });
     if (error) throw new Error(error);
+    const setupError = await ensureBotSetup(this.ctx.storage, this.env).catch(() => "No se pudo preparar el bot");
+    if (setupError) console.warn(setupError);
   }
 
   async status(updateId) {

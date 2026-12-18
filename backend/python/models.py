@@ -199,6 +199,27 @@ class VitrinaLink(Base):
     view_count = Column(Integer, nullable=False, server_default="0")
 
 
+class TelegramLink(Base):
+    __tablename__ = "telegram_links"
+
+    id = _id()
+    user_id = Column(BigInteger, nullable=False)
+    chat_id = Column(BigInteger)
+    telegram_username = Column(String(64))
+    link_code = Column(String(40))
+    code_expires_at = Column(DateTime(timezone=True))
+    linked_at = Column(DateTime(timezone=True))
+    created_at = _created_at()
+    updated_at = _updated_at()
+
+
+class TelegramUpdate(Base):
+    __tablename__ = "telegram_updates"
+
+    update_id = Column(BigInteger, primary_key=True, autoincrement=False)
+    created_at = _created_at()
+
+
 class Setting(Base):
     __tablename__ = "settings"
 

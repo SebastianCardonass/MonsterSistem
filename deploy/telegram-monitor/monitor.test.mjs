@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleTelegramWebhook, replyWithStatus, runCheck } from "./monitor.mjs";
+import { createHmac } from "node:crypto";
+import { ensureBotSetup, forwardToMonster, handleTelegramWebhook, replyWithStatus, runCheck } from "./monitor.mjs";
 
 const env = {
   MONSTER_HEALTH_URL: "https://monster.example/api/health",
@@ -126,4 +127,68 @@ test("el webhook solo procesa /status desde el chat privado vinculado", async ()
   assert.deepEqual(received, []);
   assert.equal((await post(secret, owner, "/status")).status, 204);
   assert.deepEqual(received, [42]);
+});
+
+test("reenvía comandos y botones de cualquier chat privado, no grupos ni texto suelto", async () => {
+  const forwarded = [];
+  const forward = async (_env, body, chatId) => { forwarded.push([JSON.parse(body).update_id, chatId]); return true; };
+  const withUrl = { ...env, MONSTER_TELEGRAM_URL: "https://monster.example/api/telegram/update" };
+  const post = (update) => handleTelegramWebhook(
+    new Request("https://monitor.example/telegram/webhook", {
+      method: "POST",
+      headers: { "X-Telegram-Bot-Api-Secret-Token": env.TELEGRAM_WEBHOOK_SECRET },
+      body: JSON.stringify(update),
+    }), withUrl, async () => null, forward,
+  );
+  const admin = { id: 789, type: "private" };
+  assert.equal((await post({ update_id: 1, message: { chat: admin, text: "/cuadre" } })).status, 204);
+  assert.equal((await post({ update_id: 2, message: { chat: admin, text: "/reporte@MonsterBot 7d" } })).status, 204);
+  await post({ update_id: 3, callback_query: { id: "x", data: "rep:hoy", message: { chat: admin } } });
+  await post({ update_id: 4, message: { chat: admin, text: "hola" } });
+  await post({ update_id: 5, message: { chat: { id: -1, type: "group" }, text: "/cuadre" } });
+  await post({ update_id: 6, message: { chat: { id: 456, type: "private" }, text: "/status" } });
+  assert.deepEqual(forwarded, [[1, 789], [2, 789], [3, 789]]);
+});
+
+test("firma el reenvío con el token y avisa al chat si MONSTER no responde", async () => {
+  const withUrl = { ...env, MONSTER_TELEGRAM_URL: "https://monster.example/api/telegram/update" };
+  const body = JSON.stringify({ update_id: 9 });
+  const calls = [];
+  const ok = await forwardToMonster(withUrl, body, 789, async (url, options) => {
+    calls.push([url, options]);
+    return new Response(null, { status: 200 });
+  });
+  assert.equal(ok, true);
+  const expected = createHmac("sha256", env.TELEGRAM_BOT_TOKEN).update(body).digest("hex");
+  assert.equal(calls[0][1].headers["X-Monster-Signature"], expected);
+
+  const sent = [];
+  const down = await forwardToMonster(withUrl, body, 789, async (url, options) => {
+    if (url === withUrl.MONSTER_TELEGRAM_URL) throw new Error("down");
+    sent.push(JSON.parse(options.body));
+    return Response.json({ ok: true });
+  });
+  assert.equal(down, false);
+  assert.equal(sent[0].chat_id, 789);
+  assert.match(sent[0].text, /no respondió/);
+});
+
+test("amplía el webhook a callback_query y publica comandos una sola vez", async () => {
+  const saved = new Map();
+  const storage = { async get(key) { return saved.get(key); }, async put(key, value) { saved.set(key, value); } };
+  const calls = [];
+  const request = async (url, options) => {
+    const method = url.split("/").pop();
+    calls.push([method, JSON.parse(options.body)]);
+    if (method === "getWebhookInfo") {
+      return Response.json({ ok: true, result: { url: "https://w.example/telegram/webhook", allowed_updates: ["message"] } });
+    }
+    return Response.json({ ok: true, result: true });
+  };
+  assert.equal(await ensureBotSetup(storage, env, request), null);
+  assert.deepEqual(calls.map(([method]) => method), ["getWebhookInfo", "setWebhook", "setMyCommands"]);
+  assert.deepEqual(calls[1][1].allowed_updates, ["message", "callback_query"]);
+  assert.equal(calls[1][1].secret_token, env.TELEGRAM_WEBHOOK_SECRET);
+  await ensureBotSetup(storage, env, request);
+  assert.equal(calls.length, 3);
 });

@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, request
 
 from database import get_db
-from services import purchase_service
+from services import purchase_service, telegram_service
 from utils.auth import get_current_user, login_required
 from utils.permissions import require_any_permission, require_permission
 from utils.query import query_int, query_text
@@ -128,6 +128,7 @@ def create_used():
     db = get_db()
     purchase = purchase_service.create_used_purchase(db, actor, get_json_object())
     db.commit()
+    telegram_service.notify_used_purchase(db, purchase)
     return ok(purchase, status=201)
 
 

@@ -10,25 +10,25 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#0a0a0b",
+  "background_color": "#000000",
   "theme_color": "#ffffff",
   "categories": ["business", "productivity"],
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "/icons/icon-192.png?v=20271218a",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/icon-512.png?v=20271218a",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/maskable-512.png",
+      "src": "/icons/maskable-512.png?v=20271218a",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -40,21 +40,21 @@
       "short_name": "Ventas",
       "description": "Abrir el punto de venta",
       "url": "/ventas",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/icon-192.png?v=20271218a", "sizes": "192x192" }]
     },
     {
       "name": "Préstamos",
       "short_name": "Préstamos",
       "description": "Ver préstamos y cobros",
       "url": "/prestamos",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/icon-192.png?v=20271218a", "sizes": "192x192" }]
     },
     {
       "name": "Inventario",
       "short_name": "Inventario",
       "description": "Revisar equipos y stock",
       "url": "/inventario",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/icon-192.png?v=20271218a", "sizes": "192x192" }]
     }
   ]
 }

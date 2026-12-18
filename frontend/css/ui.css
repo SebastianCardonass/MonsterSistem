@@ -2815,3 +2815,17 @@ html[data-theme="rosado"] .btn-dark:hover,
 html[data-theme="gris"] .btn-dark:hover {
   filter: brightness(1.15);
 }
+
+/* Logo de la app: la imagen de icons/brand-mark.png en todos los temas. */
+.brand-mark,
+html[data-theme] .brand-mark,
+html[data-theme] .topbar .brand-mark,
+html:not([data-theme]) .topbar .brand-mark {
+  background: #000 url("/icons/brand-mark.png?v=20271218a") center / cover no-repeat;
+  border: 0;
+  box-shadow: none;
+}
+
+.brand-mark svg {
+  display: none;
+}

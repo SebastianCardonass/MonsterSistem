@@ -300,7 +300,18 @@ body {
   margin-top: auto;
 }
 
-.vt-actions .vt-btn { font-size: 14px; padding: 0 10px; }
+.vt-actions .vt-btn { font-size: 14px; padding: 0 10px; gap: 6px; }
+
+.vt-actions .vt-btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .vt-empty {
   margin: 40px 0;
@@ -392,15 +403,69 @@ body {
   margin: 0 auto;
 }
 
+.vt-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #141414;
+  color: #fff;
+  font-size: 14px;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.vt-toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Celular: dos columnas compactas, cuatro equipos o más por pantalla. */
 @media (max-width: 560px) {
-  .vt-filters { grid-template-columns: 1fr; }
-  .vt-grid { grid-template-columns: 1fr; }
+  .vt-wrap { padding: 0 10px; }
+  .vt-top-row { min-height: 52px; }
+  .vt-mark { width: 30px; height: 30px; }
+  .vt-main { padding-top: 12px; }
+  .vt-head h1 { font-size: 22px; }
+  .vt-head p { margin-top: 2px; font-size: 14px; }
+  .vt-filters {
+    grid-template-columns: minmax(0, 1fr) 128px;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .vt-filters input,
+  .vt-filters select { height: 42px; padding: 0 10px; font-size: 15px; }
+  .vt-chip { min-height: 34px; padding: 0 12px; font-size: 13px; }
+  .vt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .vt-card { border-radius: 10px; }
+  .vt-photos { aspect-ratio: 1 / 1; }
+  .vt-photo-count { right: 6px; bottom: 6px; padding: 1px 6px; font-size: 11px; }
+  .vt-body { gap: 4px; padding: 8px 8px 8px; }
+  .vt-title {
+    font-size: 13px;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .vt-price { font-size: 16px; }
+  .vt-specs { gap: 3px; }
+  .vt-specs li { padding: 1px 6px; font-size: 11px; }
+  .vt-actions { gap: 4px; margin-top: 4px; }
+  .vt-actions .vt-btn { min-height: 36px; font-size: 12px; padding: 0 4px; gap: 4px; border-radius: 8px; }
+  .vt-actions .vt-btn svg { width: 15px; height: 15px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
 
-@media (max-width: 560px) {
-  .vt-photos { aspect-ratio: 1 / 1; }
-}

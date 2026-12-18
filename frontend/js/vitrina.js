@@ -54,20 +54,6 @@
     return list;
   }
 
-  function whatsappNumber() {
-    const phone = state.store && state.store.phone;
-    if (!phone) return '';
-    let digits = String(phone).replace(/\D/g, '');
-    if (digits.length === 10) digits = '57' + digits;
-    return digits.length >= 11 ? digits : '';
-  }
-
-  function whatsappLink(message) {
-    const number = whatsappNumber();
-    if (!number) return '';
-    return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
-  }
-
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
@@ -95,10 +81,6 @@
     const chips = specs(device).map(function (spec) {
       return '<li' + (spec.cls ? ' class="' + spec.cls + '"' : '') + '>' + esc(spec.text) + '</li>';
     }).join('');
-    const wa = whatsappLink('Hola, me interesa el ' + name + (device.color ? ' ' + device.color : '') + ' de ' + money(device.sale_price) + '. ¿Sigue disponible?');
-    const ask = wa
-      ? '<a class="vt-btn vt-btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Preguntar</a>'
-      : '<button class="vt-btn" type="button" data-open="' + device.id + '" data-index="0">Ver fotos</button>';
     return (
       '<article class="vt-card">' +
         '<div class="vt-photos">' + photos +
@@ -109,12 +91,50 @@
           '<div class="vt-price">' + esc(money(device.sale_price)) + '</div>' +
           (chips ? '<ul class="vt-specs">' + chips + '</ul>' : '') +
           '<div class="vt-actions">' +
-            '<a class="vt-btn" href="' + esc(api('/devices/' + device.id + '/photos.zip')) + '" download aria-label="Descargar las fotos de ' + esc(name) + '">Descargar</a>' +
-            ask +
+            '<a class="vt-btn" href="' + esc(api('/devices/' + device.id + '/photos.zip')) + '" download aria-label="Descargar las fotos de ' + esc(name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Fotos</a>' +
+            '<button class="vt-btn" type="button" data-copy="' + device.id + '" aria-label="Copiar los datos de ' + esc(name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Datos</button>' +
           '</div>' +
         '</div>' +
       '</article>'
     );
+  }
+
+  function deviceText(device) {
+    const lines = [deviceName(device), 'Precio: ' + money(device.sale_price)];
+    specs(device).forEach(function (spec) { lines.push('• ' + spec.text); });
+    return lines.join('\n');
+  }
+
+  function toast(message) {
+    let node = el('vt-toast');
+    if (!node) {
+      node = document.createElement('div');
+      node.id = 'vt-toast';
+      node.className = 'vt-toast';
+      node.setAttribute('role', 'status');
+      document.body.appendChild(node);
+    }
+    node.textContent = message;
+    node.classList.add('is-on');
+    window.clearTimeout(toast.timer);
+    toast.timer = window.setTimeout(function () { node.classList.remove('is-on'); }, 1800);
+  }
+
+  async function copyDevice(deviceId) {
+    const device = state.devices.find(function (d) { return String(d.id) === String(deviceId); });
+    if (!device) return;
+    const text = deviceText(device);
+    try {
+      await window.navigator.clipboard.writeText(text);
+    } catch (error) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    toast('Datos copiados');
   }
 
   function render() {
@@ -195,6 +215,8 @@
       render();
     });
     el('vt-grid').addEventListener('click', function (event) {
+      const copy = event.target.closest('[data-copy]');
+      if (copy) return copyDevice(copy.getAttribute('data-copy'));
       const opener = event.target.closest('[data-open]');
       if (opener) openViewer(opener.getAttribute('data-open'), opener.getAttribute('data-index'));
     });
@@ -239,14 +261,9 @@
     document.title = 'Equipos disponibles · ' + data.store.name;
     const meta = [data.store.address, data.store.phone].filter(Boolean).join(' · ');
     el('vt-store-meta').textContent = meta || 'Equipos disponibles';
-    const wa = whatsappLink('Hola, vi los equipos disponibles de ' + data.store.name + '.');
-    if (wa) {
-      el('vt-whatsapp').href = wa;
-      el('vt-whatsapp').hidden = false;
-    }
     const count = state.devices.length;
     el('vt-summary').textContent = count
-      ? count + (count === 1 ? ' equipo disponible' : ' equipos disponibles') + ' en ' + data.store.name + '. Toca una foto para verla en grande y descargarla.'
+      ? count + (count === 1 ? ' equipo disponible' : ' equipos disponibles') + '. Toca una foto para verla en grande.'
       : 'Equipos disponibles en ' + data.store.name + '.';
     el('vt-filters').hidden = count === 0;
     renderCategories();

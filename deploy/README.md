@@ -255,3 +255,14 @@ cada foto (tabla `device_photos`).
 
 Sin las variables `R2_*` (desarrollo local) las fotos se guardan en `./uploads`
 y se sirven desde `/media/...` solo con sesión iniciada.
+
+### Avisos del teléfono (2026-12-21)
+
+Agrega la columna `warnings` a `devices` (avisos de cámara, pantalla, batería
+y Face ID). Se puede aplicar más de una vez sin error:
+
+```bash
+cd /srv/monster
+runuser -u monster -- .venv/bin/python backend/db/migrations/apply_migration.py backend/db/migrations/20261221_add_device_warnings.sql
+systemctl reload monster
+```

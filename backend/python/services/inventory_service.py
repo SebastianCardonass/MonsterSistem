@@ -16,6 +16,7 @@ from models import (
     Debt,
     Device,
     DeviceEvent,
+    Person,
     Purchase,
     RepairType,
     StockLevel,
@@ -49,6 +50,7 @@ from utils.validations import (
     SIM_TYPES,
     optional_text,
     parse_bool,
+    parse_device_warnings,
     parse_optional_int,
     require_int,
     require_text,
@@ -76,6 +78,12 @@ def _parse_sim_type(category: Category, raw: Any) -> Optional[str]:
         return None
     value = validate_choice(str(raw), SIM_TYPES, "El tipo de SIM", "sim_type")
     return value if category_kind(category) == "phone" else None
+
+
+def _parse_warnings(category: Category, raw: Any) -> list[str]:
+    """Los avisos (cámara, pantalla, batería, Face ID) solo aplican a teléfonos."""
+    warnings = parse_device_warnings(raw)
+    return warnings if category is not None and category_kind(category) == "phone" else []
 
 
 def _category_or_404(db: Session, category_id: int) -> Category:
@@ -646,6 +654,7 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
     else:
         repair_type_id = None
     sim_type = _parse_sim_type(category, data.get("sim_type"))
+    warnings = _parse_warnings(category, data.get("warnings"))
     debt_pending = parse_bool(data.get("debt_pending"), False)
     has_debt = parse_bool(data.get("has_debt"), False) and not debt_pending
     if not has_debt and not debt_pending:
@@ -695,6 +704,7 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
         "repair_pending": repair_pending,
         "repair_type_id": repair_type_id,
         "sim_type": sim_type,
+        "warnings": warnings,
         "debt_pending": debt_pending,
         "serial_number": serial_number,
         "processor": processor,
@@ -829,6 +839,10 @@ def update_device(db: Session, actor: User, device_id: int, data: dict[str, Any]
     if "sim_type" in data:
         category = db.get(Category, device.category_id)
         device.sim_type = _parse_sim_type(category, data.get("sim_type"))
+    if "warnings" in data or "category_id" in data:
+        category = db.get(Category, device.category_id)
+        raw_warnings = data.get("warnings") if "warnings" in data else device.warnings
+        device.warnings = _parse_warnings(category, raw_warnings)
     if "debt_pending" in data:
         wanted = parse_bool(data.get("debt_pending"), device.debt_pending)
         if wanted and not device.debt_pending:

@@ -3162,3 +3162,80 @@ html.nav-anim .sidebar {
     transform: translateX(-12px);
   }
 }
+
+/* Avisos del teléfono (cámara, pantalla, batería, Face ID) al ingresarlo. */
+.device-warnings-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px 16px;
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.device-warnings-list[hidden] {
+  display: none;
+}
+
+.device-warnings .checkbox-row,
+.swal2-html-container .form-group.device-warnings label.checkbox-row {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.device-warnings .checkbox-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+/* Formulario de dispositivo: secciones y casillas alineadas en los modales. */
+.dev-form-section {
+  margin-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+}
+
+.dev-form > .dev-form-section:first-child {
+  margin-top: 0;
+}
+
+.swal2-html-container .form-group label.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  min-height: 0;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.swal2-html-container .form-group label.checkbox-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.swal2-html-container .form-group label.checkbox-row + .form-hint {
+  display: block;
+  padding-left: 28px;
+  text-align: left;
+}

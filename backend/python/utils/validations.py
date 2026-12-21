@@ -21,6 +21,14 @@ DOCUMENT_TYPES = ("CC", "CE", "NIT", "PAS")
 CATEGORY_CONTROL_TYPES = ("serializado", "por_cantidad")
 DEVICE_CONDITIONS = ("nuevo", "exhibicion", "recibido")
 SIM_TYPES = ("fisica", "digital")
+# Avisos que muestra el sistema del teléfono (piezas no originales o fallas).
+DEVICE_WARNINGS = ("camara", "pantalla", "bateria", "face_id")
+DEVICE_WARNING_LABELS = {
+    "camara": "Aviso de cámara",
+    "pantalla": "Aviso de pantalla",
+    "bateria": "Aviso de batería",
+    "face_id": "Aviso de Face ID",
+}
 DEVICE_STATUSES = ("en_stock", "en_servicio", "prestado", "vendido")
 PAYMENT_METHODS = ("efectivo", "transferencia", "tarjeta", "mixto")
 PURCHASE_TYPES = ("usado", "mercancia")
@@ -320,6 +328,32 @@ def validate_choice(value: str, allowed: tuple[str, ...], label: str, field: str
             {field: "Valores permitidos: " + ", ".join(allowed) + "."},
         )
     return normalized
+
+
+def parse_device_warnings(value: Any, field: str = "warnings") -> list[str]:
+    """Acepta una lista (o texto separado por comas) de avisos del teléfono.
+
+    Devuelve los avisos sin repetir y en el orden fijo de DEVICE_WARNINGS.
+    """
+    if value in (None, ""):
+        return []
+    if isinstance(value, str):
+        value = [part for part in value.split(",")]
+    if not isinstance(value, (list, tuple)):
+        raise ApiError("Los avisos no son válidos.", 422, {field: "Envía una lista de avisos."})
+    chosen = set()
+    for item in value:
+        normalized = str(item or "").strip().lower().replace(" ", "_").replace("-", "_")
+        if not normalized:
+            continue
+        if normalized not in DEVICE_WARNINGS:
+            raise ApiError(
+                "Uno de los avisos no es válido.",
+                422,
+                {field: "Valores permitidos: " + ", ".join(DEVICE_WARNINGS) + "."},
+            )
+        chosen.add(normalized)
+    return [warning for warning in DEVICE_WARNINGS if warning in chosen]
 
 
 def validate_attributes(value: Any, field: str = "attributes") -> dict:

@@ -52,6 +52,7 @@ from utils.errors import ApiError
 from utils.labels import payment_label
 from utils.query import business_date_filters
 from utils.serializers import aware
+from utils.validations import DEVICE_WARNING_LABELS
 
 logger = logging.getLogger("monster.telegram")
 
@@ -489,6 +490,8 @@ def used_purchase_message(db: Session, purchase: dict) -> str:
                 line += f" · Precio de venta {_money(device['sale_price'])}"
             if device.get("repair_pending"):
                 line += " · <i>pendiente de reparación</i>"
+            if device.get("warnings"):
+                line += f"\n   ⚠️ Avisos: {_e(warnings_text(device['warnings']))}"
             if device.get("observations"):
                 line += f"\n   Obs.: {_e(device['observations'])}"
         else:
@@ -638,7 +641,7 @@ HELP_TEXT = (
     "/cuadre — cuadre de hoy: ventas, pagos y caja\n"
     "/reporte — reporte de ventas; elige los días con los botones\n"
     "/reporte 2026-12-01 2026-12-15 — rango exacto (también 01/12 15/12)\n"
-    "/buscar iphone 14 — equipos y productos disponibles que coincidan\n"
+    "/buscar iphone 14 — equipos y productos disponibles que coincidan, con sus avisos\n"
     "/status — estado del servidor\n"
     "/ayuda — esta ayuda\n\n"
     "Los avisos de ventas, garantías y compras de usados llegan solos."
@@ -933,8 +936,60 @@ DEVICE_STATUS_LABELS = {
     "en_servicio": "En servicio",
     "prestado": "Prestado",
 }
-SEARCH_DEVICE_LIMIT = 25
+DEVICE_STATUS_ICONS = {"en_stock": "🟢", "en_servicio": "🛠", "prestado": "🤝"}
+DEVICE_KIND_ICONS = {"TAB": "📟", "REL": "⌚", "LAP": "💻"}
+SEARCH_DEVICE_LIMIT = 20
 SEARCH_PRODUCT_LIMIT = 15
+SECTION_RULE = "━━━━━━━━━━━━━━━"
+ITEM_RULE = "┄┄┄┄┄┄┄┄┄┄"
+
+
+def warnings_text(warnings: Optional[Iterable[str]]) -> str:
+    """«cámara, pantalla» a partir de la lista guardada en el equipo."""
+    labels = [
+        DEVICE_WARNING_LABELS.get(code, code).replace("Aviso de ", "")
+        for code in (warnings or [])
+    ]
+    return ", ".join(labels)
+
+
+def _device_icon(imei: Optional[str]) -> str:
+    return DEVICE_KIND_ICONS.get(str(imei or "")[:3], "📱")
+
+
+def _search_device_block(number: int, device: Device, store_name: Optional[str]) -> str:
+    """Un equipo por bloque, con cada dato en su propia línea."""
+    title = f"<b>{number}. {_device_icon(device.imei)} {_e(device.brand)} {_e(device.model)}</b>"
+    specs = [
+        f"{device.memory_gb} GB" if device.memory_gb else None,
+        device.color or None,
+    ]
+    specs_text = " · ".join(_e(spec) for spec in specs if spec)
+    lines = [title + (f" · {specs_text}" if specs_text else "")]
+
+    status = DEVICE_STATUS_LABELS.get(device.status, device.status)
+    state = [f"{DEVICE_STATUS_ICONS.get(device.status, '•')} {_e(status)}"]
+    if device.condition:
+        state.append(_e(CONDITION_LABELS.get(device.condition, device.condition)))
+    if device.battery_percent is not None:
+        state.append(f"🔋 {device.battery_percent}%")
+    if device.sim_type:
+        state.append("SIM " + ("física" if device.sim_type == "fisica" else "digital"))
+    lines.append("   " + " · ".join(state))
+
+    label = "Código" if str(device.imei or "")[:3] in DEVICE_KIND_ICONS else "IMEI"
+    lines.append(f"   🔢 {label} <code>{_e(device.imei)}</code>")
+    lines.append(
+        f"   💰 Precio <b>{_money(device.sale_price)}</b> · Costo {_money(device.purchase_price)}"
+    )
+    warnings = warnings_text(device.warnings)
+    if warnings:
+        lines.append(f"   ⚠️ <b>Avisos: {_e(warnings)}</b>")
+    if device.repair_pending:
+        lines.append("   🔧 Pendiente de reparación")
+    if store_name:
+        lines.append(f"   🏬 {_e(store_name)}")
+    return "\n".join(lines)
 
 
 def _like_terms(text: str) -> list[str]:
@@ -977,7 +1032,8 @@ def search_text(db: Session, actor: User, query: str) -> str:
         Device.status.in_(list(DEVICE_STATUS_LABELS)),
         *matches(
             (Device.brand, Device.model, Device.color,
-             func.concat(Device.memory_gb, "gb"), func.concat(Device.memory_gb, " gb")),
+             func.concat(Device.memory_gb, "gb"), func.concat(Device.memory_gb, " gb"),
+             func.array_to_string(Device.warnings, " ")),
             (Device.imei, Device.sku, Device.serial_number, Device.barcode),
         ),
     ]
@@ -1017,37 +1073,32 @@ def search_text(db: Session, actor: User, query: str) -> str:
         return f"🔎 No encontré nada disponible para «{_e(query)}»."
 
     many_stores = len(stores) > 1
-    lines = [f"🔎 <b>{_e(query)}</b> · {device_total} equipos, {product_total} productos"]
+    lines = [
+        f"🔎 <b>Búsqueda: {_e(query)}</b>",
+        f"{device_total} equipos · {product_total} productos",
+    ]
     if devices:
-        lines += ["", "<b>Equipos</b>"]
-        for device in devices:
-            specs = _device_specs({
-                "memory_gb": device.memory_gb,
-                "color": device.color,
-                "condition": device.condition,
-                "battery_percent": device.battery_percent,
-            })
-            head = f"• <b>{_e(device.brand)} {_e(device.model)}</b>" + (f" · {specs}" if specs else "")
-            detail = [f"IMEI {_e(device.imei)}", f"<b>{_money(device.sale_price)}</b>", f"costo {_money(device.purchase_price)}"]
-            status = DEVICE_STATUS_LABELS.get(device.status, device.status)
-            if device.repair_pending:
-                status += ", pendiente de reparación"
-            detail.append(_e(status))
-            if many_stores:
-                detail.append(_e(stores[device.store_id].name))
-            lines.append(head + "\n   " + " · ".join(detail))
+        lines += ["", SECTION_RULE, f"📱 <b>EQUIPOS ({device_total})</b>", SECTION_RULE]
+        for number, device in enumerate(devices, start=1):
+            if number > 1:
+                lines.append(ITEM_RULE)
+            store_name = stores[device.store_id].name if many_stores else None
+            lines.append(_search_device_block(number, device, store_name))
         if device_total > len(devices):
-            lines.append(f"…y {device_total - len(devices)} equipos más. Escribe algo más preciso para ver menos.")
+            lines += ["", f"…y {device_total - len(devices)} equipos más. Escribe algo más preciso para ver menos."]
     if products:
-        lines += ["", "<b>Productos</b>"]
-        for product, level in products:
+        lines += ["", SECTION_RULE, f"📦 <b>PRODUCTOS ({product_total})</b>", SECTION_RULE]
+        for number, (product, level) in enumerate(products, start=1):
+            if number > 1:
+                lines.append(ITEM_RULE)
             name = f"{product.brand} {product.name}".strip() if product.brand else product.name
-            line = f"• {_e(name)} — {int(level.quantity)} und · {_money(product.suggested_price)}"
+            lines.append(f"<b>{number}. {_e(name)}</b>")
+            detail = f"   📦 {int(level.quantity)} und · 💰 <b>{_money(product.suggested_price)}</b>"
+            lines.append(detail)
             if many_stores:
-                line += f" · {_e(stores[level.store_id].name)}"
-            lines.append(line)
+                lines.append(f"   🏬 {_e(stores[level.store_id].name)}")
         if product_total > len(products):
-            lines.append(f"…y {product_total - len(products)} productos más.")
+            lines += ["", f"…y {product_total - len(products)} productos más."]
     return "\n".join(lines)
 
 

@@ -116,7 +116,10 @@
         '<td data-label="' + App.escapeHtml(window.DeviceCatalog.serialLabel(device.imei)) + '"><span class="mono">' + App.escapeHtml(device.imei) + '</span></td>',
         '<td data-label="Categoría">' + App.escapeHtml(device.category_name || '—') + '</td>',
         '<td data-label="Estado"><span class="badge ' + badge + '">' + App.escapeHtml(App.deviceStatusLabel(device.status)) + '</span>' +
-          (device.repair_pending ? ' <span class="badge badge-warning">Rep. pendiente</span>' : '') + '</td>',
+          (device.repair_pending ? ' <span class="badge badge-warning">Rep. pendiente</span>' : '') +
+          (device.warnings && device.warnings.length
+            ? ' <span class="badge badge-warning" title="' + App.escapeHtml('Avisos: ' + warningsLabel(device.warnings)) + '">Avisos: ' + App.escapeHtml(warningsLabel(device.warnings)) + '</span>'
+            : '') + '</td>',
         '<td data-label="Condición">' + App.escapeHtml(App.conditionLabel(device.condition)) + '</td>',
         '<td data-label="Compra" class="text-right">' + moneyOrDash(device.purchase_price) + '</td>',
         '<td data-label="Venta" class="text-right">' + App.formatMoney(device.sale_price) + '</td>',
@@ -179,7 +182,7 @@
       setText('pos-phones-cost', moneyOrDash(phones.cost));
       setText('pos-phones-hint', (phones.units || 0) + ' teléfono(s) en stock a costo de compra');
       setText('pos-phones-paid-cost', moneyOrDash(phones.paid_cost));
-      setText('pos-phones-paid-hint', (phones.paid_units || 0) + ' sin deuda · plata propia');
+      setText('pos-phones-paid-hint', 'Solo teléfonos · ' + (phones.paid_units || 0) + ' sin deuda');
       setText('pos-phones-debt-cost', moneyOrDash(phones.debt_cost));
       setText(
         'pos-phones-debt-hint',
@@ -1135,6 +1138,7 @@
       rows.push(['Estado', App.deviceStatusLabel(payload.status)]);
       rows.push(['Condición', App.conditionLabel(payload.condition)]);
       rows.push(['Reparación', payload.repair_pending ? 'Pendiente' : 'Al día']);
+      if (payload.warnings && payload.warnings.length) rows.push(['Avisos', warningsLabel(payload.warnings)]);
       rows.push(['Tienda', payload.store_name || '—']);
       rows.push(['Precio', App.formatMoney(payload.sale_price)]);
       if (payload.processor) rows.push(['Procesador', payload.processor]);
@@ -1249,6 +1253,58 @@
     }
   }
 
+  // Avisos que muestra el sistema del teléfono (piezas no originales o fallas).
+  const DEVICE_WARNINGS = [
+    ['camara', 'Aviso de cámara'],
+    ['pantalla', 'Aviso de pantalla'],
+    ['bateria', 'Aviso de batería'],
+    ['face_id', 'Aviso de Face ID'],
+  ];
+
+  function warningsLabel(list) {
+    return (list || []).map(function (code) {
+      const found = DEVICE_WARNINGS.find(function (item) { return item[0] === code; });
+      return found ? found[1].replace('Aviso de ', '') : code;
+    }).join(', ');
+  }
+
+  function warningsFieldHtml() {
+    return [
+      '  <div class="form-group span-2 device-warnings" id="dev-warnings-group" hidden>',
+      '    <label class="checkbox-row"><input type="checkbox" id="dev-has-warnings"><span>El teléfono tiene avisos</span></label>',
+      '    <div class="device-warnings-list" id="dev-warnings-list" hidden>',
+      DEVICE_WARNINGS.map(function (item) {
+        return '      <label class="checkbox-row"><input type="checkbox" name="dev-warning" value="' + item[0] + '"><span>' + item[1] + '</span></label>';
+      }).join(''),
+      '    </div>',
+      '    <span class="form-hint">Márcalo si en Ajustes del teléfono aparecen avisos de piezas o fallas. Se verán en Telegram con /buscar.</span>',
+      '  </div>',
+    ].join('');
+  }
+
+  function syncWarningsList() {
+    const toggle = el('dev-has-warnings');
+    const list = el('dev-warnings-list');
+    if (!toggle || !list) return;
+    list.hidden = !toggle.checked;
+  }
+
+  function setWarnings(list) {
+    const chosen = Array.isArray(list) ? list : [];
+    document.querySelectorAll('input[name="dev-warning"]').forEach(function (input) {
+      input.checked = chosen.indexOf(input.value) !== -1;
+    });
+    if (el('dev-has-warnings')) el('dev-has-warnings').checked = chosen.length > 0;
+    syncWarningsList();
+  }
+
+  function readWarnings() {
+    const group = el('dev-warnings-group');
+    if (!group || group.hidden || !el('dev-has-warnings') || !el('dev-has-warnings').checked) return [];
+    return Array.prototype.slice.call(document.querySelectorAll('input[name="dev-warning"]:checked'))
+      .map(function (input) { return input.value; });
+  }
+
   function syncSimMode() {
     const group = el('dev-sim-group');
     if (!group) return;
@@ -1256,6 +1312,11 @@
     const isPhone = window.DeviceCatalog.kindOfCategory(category ? category.name : '') === 'phone';
     group.hidden = !isPhone;
     if (!isPhone && el('dev-sim')) el('dev-sim').value = '';
+    const warningsGroup = el('dev-warnings-group');
+    if (warningsGroup) {
+      warningsGroup.hidden = !isPhone;
+      if (!isPhone) setWarnings([]);
+    }
   }
 
   async function loadSuppliersList() {
@@ -1406,6 +1467,7 @@
       if (el('dev-condition') && device.condition) el('dev-condition').value = device.condition;
       if (el('dev-sale') && device.sale_price != null) el('dev-sale').value = device.sale_price;
       if (el('dev-sim') && device.sim_type) el('dev-sim').value = device.sim_type;
+      setWarnings(device.warnings);
       syncImeiMode();
       syncSimMode();
     } catch (error) {
@@ -1534,7 +1596,8 @@
       title: isEdit ? 'Editar dispositivo' : 'Nuevo dispositivo',
       width: 720,
       html: [
-        '<div class="form-grid">',
+        '<div class="form-grid dev-form">',
+        '  <div class="span-2 dev-form-section">Datos del equipo</div>',
         '  <div class="form-group">',
         '    <label for="dev-category">Categoría <span class="required">*</span></label>',
         '    <select id="dev-category">' + options.join('') + '</select>',
@@ -1620,6 +1683,8 @@
         '    </div>',
         '    <span class="form-hint">Los portátiles se identifican con un código LAP- generado; el serial real del fabricante queda en su campo.</span>',
         '  </div>',
+        '  <div class="span-2 dev-form-section">Estado del equipo</div>',
+        warningsFieldHtml(),
         '  <div class="form-group">',
         '    <label class="checkbox-row"><input type="checkbox" id="dev-repair-pending"><span>Reparación pendiente</span></label>',
         '    <span class="form-hint">Aparecerá en Mantenimientos para enviarlo a servicio.</span>',
@@ -1629,10 +1694,16 @@
         '    <select id="dev-repair-type">' + repairOptsHtml + '</select>',
         '    <span class="form-hint">Saldrá impreso en la etiqueta de reparación para el taller.</span>',
         '  </div>',
+        '  <div class="span-2 dev-form-section">Precios</div>',
         '  <div class="form-group">',
         '    <label for="dev-purchase">Costo de compra</label>',
         '    <input type="number" id="dev-purchase" min="0" step="0.01" value="0">',
         '  </div>',
+        '  <div class="form-group">',
+        '    <label for="dev-sale">Precio de venta</label>',
+        '    <input type="number" id="dev-sale" min="0" step="0.01" value="0">',
+        '  </div>',
+        '  <div class="span-2 dev-form-section">Deuda con proveedor</div>',
         isEdit ? [
           '  <div class="form-group">',
           '    <label class="checkbox-row"><input type="checkbox" id="dev-debt-pending"><span>Deuda pendiente</span></label>',
@@ -1648,8 +1719,8 @@
           '    <span class="form-hint">Asigna solo el proveedor; el costo y la deuda se definirán en el módulo Deudas.</span>',
           '  </div>',
           '  <div class="span-2" id="dev-debt-fields" hidden>',
-          '    <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border, #333); padding: 14px; border-radius: 8px;">',
-          '      <div style="font-weight: 600; margin-bottom: 10px; color: var(--text-heading, #fff); display: flex; align-items: center; gap: 6px;">',
+          '    <div style="background: var(--surface-2); border: 1px solid var(--line); padding: 14px; border-radius: 8px;">',
+          '      <div style="font-weight: 600; margin-bottom: 10px; color: var(--ink); display: flex; align-items: center; gap: 6px;">',
           '        <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h3"/></svg>',
           '        <span id="dev-debt-section-title">Asignar Deuda al Proveedor</span>',
           '      </div>',
@@ -1661,8 +1732,8 @@
           '          </select>',
           '          <span class="form-hint">Selecciona el proveedor de la lista o elige \"+ Registrar nuevo proveedor\".</span>',
           '        </div>',
-          '        <div class="span-2" id="dev-debt-new-supplier-panel" hidden style="background: rgba(255, 255, 255, 0.04); padding: 10px; border-radius: 6px; border: 1px dashed var(--border, #555); margin-bottom: 8px;">',
-          '          <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px; color: var(--text-heading, #fff);">Datos del nuevo proveedor</div>',
+          '        <div class="span-2" id="dev-debt-new-supplier-panel" hidden style="background: var(--surface-2); padding: 10px; border-radius: 6px; border: 1px dashed var(--line-strong, var(--line)); margin-bottom: 8px;">',
+          '          <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px; color: var(--ink);">Datos del nuevo proveedor</div>',
           '          <div class="form-grid">',
           '            <div class="form-group">',
           '              <label for="dev-debt-new-name">Nombre o Razón Social <span class="required">*</span></label>',
@@ -1698,10 +1769,6 @@
           '    </div>',
           '  </div>',
         ].join(''),
-        '  <div class="form-group">',
-        '    <label for="dev-sale">Precio de venta</label>',
-        '    <input type="number" id="dev-sale" min="0" step="0.01" value="0">',
-        '  </div>',
         '  <div class="form-group span-2">',
         '    <label for="dev-observations">Observaciones</label>',
         '    <textarea id="dev-observations" maxlength="2000"></textarea>',
@@ -1727,6 +1794,7 @@
           }
           if (el('dev-sale')) el('dev-sale').value = existing.sale_price == null ? 0 : existing.sale_price;
           if (el('dev-sim')) el('dev-sim').value = existing.sim_type || '';
+          setWarnings(existing.warnings);
           if (el('dev-repair-pending')) {
             el('dev-repair-pending').checked = !!existing.repair_pending;
           }
@@ -1764,6 +1832,9 @@
               console.warn('Camera scanner:', err);
             });
           });
+        }
+        if (el('dev-has-warnings')) {
+          el('dev-has-warnings').addEventListener('change', syncWarningsList);
         }
         const repToggle = el('dev-repair-pending');
         const repGroup = el('dev-repair-type-group');
@@ -1882,6 +1953,10 @@
         const imei = (el('dev-imei').value || '').trim();
         const brand = window.DeviceCatalog.read(el('dev-brand'), el('dev-brand-other'));
         const model = window.DeviceCatalog.read(el('dev-model'), el('dev-model-other'));
+        if (el('dev-has-warnings') && el('dev-has-warnings').checked && !el('dev-warnings-group').hidden && !readWarnings().length) {
+          window.Swal.showValidationMessage('Selecciona al menos un aviso o desmarca «El teléfono tiene avisos».');
+          return false;
+        }
         if (!isEdit) {
           const optional = categoryAllowsGeneratedCode(el('dev-category'));
           if (!imei && !optional) {
@@ -1965,6 +2040,7 @@
           repair_pending: el('dev-repair-pending').checked,
           repair_type_id: el('dev-repair-pending').checked && el('dev-repair-type') ? (Number(el('dev-repair-type').value) || null) : null,
           sim_type: el('dev-sim') && !el('dev-sim-group').hidden ? (el('dev-sim').value || null) : null,
+          warnings: readWarnings(),
           debt_pending: !!debtPending,
           purchase_price: debtPending ? 1 : purchasePrice,
           sale_price: Number(el('dev-sale').value || 0),

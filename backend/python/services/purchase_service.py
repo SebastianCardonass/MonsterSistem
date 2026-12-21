@@ -43,6 +43,7 @@ from utils.validations import (
     SIM_TYPES,
     optional_text,
     parse_bool,
+    parse_device_warnings,
     parse_optional_int,
     require_int,
     require_text,
@@ -386,6 +387,11 @@ def create_used_purchase(db: Session, actor: User, data: dict[str, Any]) -> dict
                 f"El tipo de SIM del equipo #{index}",
                 "sim_type",
             )
+        warnings = (
+            parse_device_warnings(raw.get("warnings"), "items")
+            if category_kind(category) == "phone"
+            else []
+        )
         purchase_price = to_money(
             raw.get("purchase_price"), f"El costo del equipo #{index}"
         )
@@ -424,6 +430,7 @@ def create_used_purchase(db: Session, actor: User, data: dict[str, Any]) -> dict
                 "condition": condition,
                 "repair_pending": repair_pending,
                 "sim_type": sim_type,
+                "warnings": warnings,
                 "serial_number": serial_number,
                 "processor": processor,
                 "ram_gb": ram_gb,
@@ -463,6 +470,7 @@ def create_used_purchase(db: Session, actor: User, data: dict[str, Any]) -> dict
             "sale_price": prepared_item["sale_price"],
             "repair_pending": prepared_item["repair_pending"],
             "sim_type": prepared_item["sim_type"],
+            "warnings": prepared_item["warnings"],
             "serial_number": prepared_item["serial_number"],
             "processor": prepared_item["processor"],
             "ram_gb": prepared_item["ram_gb"],

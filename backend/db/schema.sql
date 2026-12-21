@@ -194,6 +194,7 @@ CREATE TABLE devices (
     storage_gb      INTEGER,
     screen_inches   NUMERIC(4,1),
     photos_requested_at TIMESTAMPTZ,
+    warnings        TEXT[]       NOT NULL DEFAULT '{}',
     created_by      BIGINT REFERENCES users(id) ON DELETE RESTRICT,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -208,7 +209,8 @@ CREATE TABLE devices (
     CONSTRAINT devices_storage_chk CHECK (storage_gb IS NULL OR storage_gb > 0),
     CONSTRAINT devices_screen_chk CHECK (screen_inches IS NULL OR screen_inches > 0),
     CONSTRAINT devices_brand_chk CHECK (btrim(brand) <> ''),
-    CONSTRAINT devices_model_chk CHECK (btrim(model) <> '')
+    CONSTRAINT devices_model_chk CHECK (btrim(model) <> ''),
+    CONSTRAINT devices_warnings_chk CHECK (warnings <@ ARRAY['camara', 'pantalla', 'bateria', 'face_id']::TEXT[])
 );
 
 CREATE UNIQUE INDEX devices_imei_unique ON devices (imei) WHERE deleted_at IS NULL;

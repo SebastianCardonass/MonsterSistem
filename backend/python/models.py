@@ -22,7 +22,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase
 
 
@@ -164,6 +164,7 @@ class Device(Base):
     storage_gb = Column(Integer)
     screen_inches = Column(Numeric(4, 1))
     photos_requested_at = Column(DateTime(timezone=True))
+    warnings = Column(ARRAY(Text), nullable=False, server_default="{}", default=list)
     created_by = Column(BigInteger)
     created_at = _created_at()
     updated_at = _updated_at()

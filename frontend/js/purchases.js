@@ -288,6 +288,7 @@
       '        <option value="digital">Digital</option>',
       '      </select>',
       '    </div>',
+      itemWarningsHtml(),
       '    <div class="form-group span-2" data-specs-group hidden>',
       '      <label>Ficha técnica del portátil</label>',
       '      <div class="form-grid">',
@@ -395,6 +396,52 @@
     }
   }
 
+  // Avisos que muestra el sistema del teléfono (piezas no originales o fallas).
+  const DEVICE_WARNINGS = [
+    ['camara', 'Aviso de cámara'],
+    ['pantalla', 'Aviso de pantalla'],
+    ['bateria', 'Aviso de batería'],
+    ['face_id', 'Aviso de Face ID'],
+  ];
+
+  function itemWarningsHtml() {
+    return [
+      '    <div class="form-group span-2 device-warnings" data-warnings-group hidden>',
+      '      <label class="checkbox-row"><input type="checkbox" data-field="has_warnings"><span>El teléfono tiene avisos</span></label>',
+      '      <div class="device-warnings-list" data-warnings-list hidden>',
+      DEVICE_WARNINGS.map(function (item) {
+        return '        <label class="checkbox-row"><input type="checkbox" data-warning value="' + item[0] + '"><span>' + item[1] + '</span></label>';
+      }).join(''),
+      '      </div>',
+      '      <span class="form-hint">Márcalo si en Ajustes del teléfono aparecen avisos de piezas o fallas. Se verán en Telegram con /buscar.</span>',
+      '    </div>',
+    ].join('');
+  }
+
+  function syncItemWarningsList(node) {
+    const toggle = node.querySelector('[data-field="has_warnings"]');
+    const list = node.querySelector('[data-warnings-list]');
+    if (toggle && list) list.hidden = !toggle.checked;
+  }
+
+  function setItemWarnings(node, list) {
+    const chosen = Array.isArray(list) ? list : [];
+    node.querySelectorAll('[data-warning]').forEach(function (input) {
+      input.checked = chosen.indexOf(input.value) !== -1;
+    });
+    const toggle = node.querySelector('[data-field="has_warnings"]');
+    if (toggle) toggle.checked = chosen.length > 0;
+    syncItemWarningsList(node);
+  }
+
+  function readItemWarnings(node) {
+    const group = node.querySelector('[data-warnings-group]');
+    const toggle = node.querySelector('[data-field="has_warnings"]');
+    if (!group || group.hidden || !toggle || !toggle.checked) return [];
+    return Array.prototype.slice.call(node.querySelectorAll('[data-warning]:checked'))
+      .map(function (input) { return input.value; });
+  }
+
   function syncItemSimMode(node) {
     const group = node.querySelector('[data-sim-group]');
     if (!group) return;
@@ -402,6 +449,11 @@
     const isPhone = window.DeviceCatalog.kindOfCategory(category ? category.name : '') === 'phone';
     group.hidden = !isPhone;
     if (!isPhone) setItemField(node, 'sim_type', '');
+    const warningsGroup = node.querySelector('[data-warnings-group]');
+    if (warningsGroup) {
+      warningsGroup.hidden = !isPhone;
+      if (!isPhone) setItemWarnings(node, []);
+    }
   }
 
   function itemKind(node) {
@@ -471,6 +523,7 @@
       setItemField(node, 'battery_percent', device.battery_percent);
       setItemField(node, 'sale_price', device.sale_price);
       setItemField(node, 'sim_type', device.sim_type);
+      setItemWarnings(node, device.warnings);
       if (device.condition) setItemField(node, 'condition', device.condition);
       setItemField(node, 'serial_number', device.serial_number);
       setItemField(node, 'processor', device.processor);
@@ -494,6 +547,12 @@
     syncItemImeiMode(node);
     syncItemSimMode(node);
     syncItemSpecsMode(node);
+    const hasWarnings = node.querySelector('[data-field="has_warnings"]');
+    if (hasWarnings) {
+      hasWarnings.addEventListener('change', function () {
+        syncItemWarningsList(node);
+      });
+    }
     const category = node.querySelector('[data-field="category_id"]');
     if (category) {
       category.addEventListener('change', function () {
@@ -561,6 +620,8 @@
       const color = window.DeviceCatalog.read(node.querySelector('[data-field="color"]'), node.querySelector('[data-field="color_other"]'));
       const purchasePrice = Number(value('purchase_price') || 0);
       const debtAmount = App.isAdmin() ? Number(value('debt_amount') || 0) : 0;
+      const hasWarningsBox = node.querySelector('[data-field="has_warnings"]');
+      const warnings = readItemWarnings(node);
       const optional = itemAllowsGeneratedCode(node);
       if (!value('category_id')) error = 'Selecciona la categoría del equipo #' + (index + 1) + '.';
       else if (!imei && !optional) error = 'El IMEI del equipo #' + (index + 1) + ' es obligatorio para esta categoría.';
@@ -571,6 +632,8 @@
       else if (!(purchasePrice > 0)) error = 'El costo del equipo #' + (index + 1) + ' debe ser mayor que cero.';
       else if (debtAmount < 0 || debtAmount > purchasePrice) {
         error = 'La deuda del equipo #' + (index + 1) + ' debe estar entre cero y su costo.';
+      } else if (hasWarningsBox && hasWarningsBox.checked && !warnings.length && !node.querySelector('[data-warnings-group]').hidden) {
+        error = 'Selecciona al menos un aviso del equipo #' + (index + 1) + ' o desmarca «El teléfono tiene avisos».';
       }
       if (error) return;
       if (imei) seen[imei] = true;
@@ -586,6 +649,7 @@
         condition: value('condition') || 'recibido',
         repair_pending: Boolean(repairPending && repairPending.checked),
         sim_type: value('sim_type') || null,
+        warnings: warnings,
         purchase_price: purchasePrice,
         sale_price: Number(value('sale_price') || 0),
         debt_amount: debtAmount,

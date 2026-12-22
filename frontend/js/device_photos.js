@@ -37,10 +37,7 @@
   }
 
   function progressText(device) {
-    if (device.photo_count < device.min_photos) {
-      return device.photo_count + ' de ' + device.min_photos + ' fotos';
-    }
-    return device.photo_count + (device.photo_count === 1 ? ' foto' : ' fotos');
+    return device.photo_count + ' de ' + (device.max_photos || 4) + ' fotos';
   }
 
   function phoneIcon() {
@@ -77,9 +74,9 @@
       if (device.pending) {
         badge = '<span class="badge badge-warning">' + esc(progressText(device)) + '</span>';
       } else if (device.photos_required) {
-        badge = '<span class="badge badge-success">Fotos completas</span>';
+        badge = '<span class="badge badge-success">' + esc(progressText(device)) + '</span>';
       } else {
-        badge = '<span class="badge">' + esc(device.photo_count + ' fotos') + '</span>';
+        badge = '<span class="badge">' + esc(progressText(device)) + '</span>';
       }
       const meta = [device.imei, device.store_name].filter(Boolean).join(' · ');
       return (
@@ -139,7 +136,7 @@
     el('photo-input-gallery').disabled = full;
     el('photo-limit-hint').textContent = full
       ? 'Ya tiene las ' + device.max_photos + ' fotos permitidas. Borra una si quieres cambiarla.'
-      : 'Mínimo ' + device.min_photos + ' y máximo ' + device.max_photos + ' fotos por equipo.';
+      : 'Puedes subir ' + (device.max_photos - device.photo_count) + ' más. Cada equipo admite hasta ' + device.max_photos + ' fotos (mínimo ' + device.min_photos + ').';
 
     const notice = el('photo-device-notice');
     if (device.pending) {
@@ -279,7 +276,9 @@
         renderDetail();
       }
       status.textContent = done === 1 ? 'Foto subida.' : done + ' fotos subidas.';
-      if (!local.device.pending) App.toast('Fotos completas para este equipo.');
+      if (local.device.photo_count >= local.device.max_photos) {
+        App.toast('Listo: el equipo ya tiene sus ' + local.device.max_photos + ' fotos.');
+      }
     } catch (error) {
       status.textContent = done ? done + ' fotos subidas antes del error.' : '';
       App.showError(error);

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0a0a0b">
+  <meta name="theme-color" content="#f3f1ee">
   <title>Equipos disponibles · MONSTER</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="/css/vitrina.css?v=20261218f">
+  <link rel="stylesheet" href="/css/vitrina.css?v=20261228a">
 </head>
 <body>
   <header class="vt-top">
@@ -28,9 +28,8 @@
     <section class="vt-head">
       <h1>Equipos disponibles</h1>
       <p id="vt-summary">Cargando equipos…</p>
-    </section>
 
-    <section class="vt-filters" aria-label="Filtros" hidden id="vt-filters">
+      <div class="vt-filters" role="search" aria-label="Filtros" hidden id="vt-filters">
       <label class="vt-search">
         <span class="vt-sr">Buscar</span>
         <input type="search" id="vt-search" placeholder="Buscar marca o modelo" autocomplete="off">
@@ -44,6 +43,7 @@
         </select>
       </label>
       <div class="vt-chips" id="vt-categories" role="group" aria-label="Categorías"></div>
+      </div>
     </section>
 
     <section class="vt-grid" id="vt-grid" aria-live="polite"></section>

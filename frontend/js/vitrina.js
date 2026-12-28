@@ -97,7 +97,7 @@
           '<div class="vt-price">' + esc(money(device.sale_price)) + '</div>' +
           (chips ? '<ul class="vt-specs">' + chips + '</ul>' : '') +
           '<div class="vt-actions">' +
-            '<a class="vt-btn" href="' + esc(api('/devices/' + device.id + '/photos.zip')) + '" download aria-label="Descargar las fotos de ' + esc(name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Fotos</a>' +
+            '<button class="vt-btn" type="button" data-save="' + device.id + '" aria-label="Guardar las ' + device.photos.length + ' fotos de ' + esc(name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Fotos</button>' +
             '<button class="vt-btn" type="button" data-copy="' + device.id + '" aria-label="Copiar los datos de ' + esc(name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Datos</button>' +
           '</div>' +
         '</div>' +
@@ -143,6 +143,93 @@
     toast('Datos copiados');
   }
 
+  // -------------------------------------------------------------------------
+  // Guardar todas las fotos de un equipo con un solo botón
+  // -------------------------------------------------------------------------
+  // iPhone: hoja de compartir con «Guardar N imágenes» (van directo a Fotos).
+  // Android y computador: cada foto se descarga como imagen suelta (la galería
+  // del teléfono las muestra en la carpeta Descargas).
+  const fileCache = {};
+
+  function isIOS() {
+    const ua = window.navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+  }
+
+  function findDevice(deviceId) {
+    return state.devices.find(function (d) { return String(d.id) === String(deviceId); });
+  }
+
+  async function photoFiles(device) {
+    if (fileCache[device.id]) return fileCache[device.id];
+    const base = (deviceName(device) || 'equipo').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'equipo';
+    const files = await Promise.all(device.photos.map(async function (photo, index) {
+      const response = await window.fetch(api('/photos/' + photo.id), { credentials: 'omit' });
+      if (!response.ok) throw new Error('foto');
+      const blob = await response.blob();
+      const type = blob.type || 'image/jpeg';
+      const ext = type.indexOf('png') !== -1 ? 'png' : (type.indexOf('webp') !== -1 ? 'webp' : 'jpg');
+      return new window.File([blob], base + '-' + (index + 1) + '.' + ext, { type: type });
+    }));
+    fileCache[device.id] = files;
+    return files;
+  }
+
+  function wait(ms) {
+    return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+  }
+
+  async function downloadEach(files) {
+    for (let i = 0; i < files.length; i += 1) {
+      const url = window.URL.createObjectURL(files[i]);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = files[i].name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 60000);
+      if (i < files.length - 1) await wait(450);
+    }
+  }
+
+  async function saveAll(deviceId, button) {
+    const device = findDevice(deviceId);
+    if (!device || !device.photos.length) return;
+    if (button) {
+      if (button.getAttribute('aria-busy') === 'true') return;
+      button.setAttribute('aria-busy', 'true');
+    }
+    const cached = Boolean(fileCache[device.id]);
+    try {
+      if (!cached) toast('Preparando ' + device.photos.length + (device.photos.length === 1 ? ' foto…' : ' fotos…'));
+      const files = await photoFiles(device);
+      const nav = window.navigator;
+      if (isIOS() && nav.canShare && nav.canShare({ files: files })) {
+        try {
+          await nav.share({ files: files });
+        } catch (error) {
+          if (error && error.name === 'AbortError') return;
+          // Safari pide que compartir salga directo de un toque: con las fotos ya
+          // listas, el segundo toque abre la hoja al instante.
+          if (error && error.name === 'NotAllowedError') {
+            toast('Fotos listas. Toca otra vez para guardarlas');
+            return;
+          }
+          throw error;
+        }
+        return;
+      }
+      await downloadEach(files);
+      toast(files.length === 1 ? 'Foto guardada' : files.length + ' fotos guardadas');
+    } catch (error) {
+      toast('No se pudieron bajar las fotos. Intenta de nuevo');
+    } finally {
+      if (button) button.removeAttribute('aria-busy');
+    }
+  }
+
   function render() {
     const list = filtered();
     el('vt-grid').innerHTML = list.map(cardHtml).join('');
@@ -180,7 +267,7 @@
     el('vt-viewer-title').textContent = deviceName(device);
     el('vt-viewer-count').textContent = (state.viewer.index + 1) + ' / ' + device.photos.length;
     el('vt-download-one').href = api('/photos/' + photo.id);
-    el('vt-download-all').href = api('/devices/' + device.id + '/photos.zip');
+    el('vt-download-all').setAttribute('data-save', device.id);
     const many = device.photos.length > 1;
     el('vt-viewer-prev').hidden = !many;
     el('vt-viewer-next').hidden = !many;
@@ -223,8 +310,14 @@
     el('vt-grid').addEventListener('click', function (event) {
       const copy = event.target.closest('[data-copy]');
       if (copy) return copyDevice(copy.getAttribute('data-copy'));
+      const save = event.target.closest('[data-save]');
+      if (save) return saveAll(save.getAttribute('data-save'), save);
       const opener = event.target.closest('[data-open]');
       if (opener) openViewer(opener.getAttribute('data-open'), opener.getAttribute('data-index'));
+    });
+    el('vt-download-all').addEventListener('click', function (event) {
+      event.preventDefault();
+      saveAll(this.getAttribute('data-save'), this);
     });
     el('vt-viewer-close').addEventListener('click', closeViewer);
     el('vt-viewer-prev').addEventListener('click', function () { step(-1); });

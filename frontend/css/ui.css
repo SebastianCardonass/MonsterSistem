@@ -3239,3 +3239,301 @@ html.nav-anim .sidebar {
   padding-left: 28px;
   text-align: left;
 }
+
+/* --------------------------------------------------------------------------
+   Etiquetas: a la izquierda se elige, a la derecha se ajusta y se imprime.
+   -------------------------------------------------------------------------- */
+.labels-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.labels-workspace > .card {
+  min-width: 0;
+  margin: 0;
+}
+
+.labels-search {
+  display: grid;
+  gap: 12px;
+}
+
+.labels-search .form-group,
+.labels-options .form-group {
+  margin: 0;
+}
+
+.labels-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.labels-selection-actions {
+  display: flex;
+  gap: 16px;
+}
+
+.labels-link {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.labels-link:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.labels-picker .candidate-list {
+  gap: 0;
+  max-height: min(56vh, 560px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.labels-picker .candidate-item {
+  flex: 0 0 auto;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.labels-picker .candidate-item:last-child {
+  border-bottom: 0;
+}
+
+.labels-picker .candidate-item:hover {
+  background: var(--surface-2);
+}
+
+.labels-picker .candidate-item:has(input:checked) {
+  background: var(--surface-3);
+}
+
+.labels-picker .candidate-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: var(--red);
+}
+
+.candidate-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.labels-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+
+.label-switches {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.switch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-h);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.switch-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.switch-row input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.switch-row input[type="checkbox"]:checked {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.switch-row input[type="checkbox"]:checked::before {
+  background: var(--on-accent);
+  transform: translateX(18px);
+}
+
+.switch-row input[type="checkbox"]:focus-visible,
+.labels-modes button:focus-visible,
+.labels-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Mesa donde se ve la etiqueta; con muchas, se desplaza por dentro para que
+   el botón de imprimir no se pierda. */
+.labels-canvas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+  align-content: safe center;
+  justify-content: center;
+  min-height: 300px;
+  max-height: max(300px, calc(100vh - 460px));
+  margin-top: 16px;
+  padding: 24px 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
+.labels-canvas .label-card {
+  border: 0;
+}
+
+.labels-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.labels-item-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.labels-modes {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.labels-modes button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.labels-modes button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.labels-item-controls .labels-repair {
+  width: auto;
+  max-width: 200px;
+  min-height: 36px;
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 13px;
+}
+
+.labels-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 16px;
+}
+
+.labels-footer p {
+  max-width: 52ch;
+  margin: 0;
+}
+
+.labels-footer .btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .labels-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .labels-canvas {
+    min-height: 200px;
+  }
+}
+
+/* La etiqueta real es pequeña: en pantalla se amplía; al imprimir no. */
+@media screen and (min-width: 601px) {
+  .labels-canvas .label-card {
+    zoom: 1.5;
+  }
+}
+
+@media (min-width: 1120px) {
+  .labels-workspace {
+    grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+  }
+}
+
+@media (min-width: 1300px) {
+  .labels-options {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .label-switches {
+    grid-column: auto;
+    flex-wrap: nowrap;
+  }
+}

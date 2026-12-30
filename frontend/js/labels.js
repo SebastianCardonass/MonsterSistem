@@ -9,7 +9,30 @@
     selected: new Map(),
     size: null,
     repairTypes: [],
+    show: loadShowPrefs(),
   };
+
+  /* Interruptores "IMEI" y "Precio": se recuerdan en este navegador para no
+     tener que apagarlos en cada impresión. Sin nada guardado, ambos salen. */
+  function loadShowPrefs() {
+    const read = function (field) {
+      try {
+        return window.localStorage.getItem('monster.labels.show.' + field) !== '0';
+      } catch (error) {
+        return true;
+      }
+    };
+    return { imei: read('imei'), price: read('price') };
+  }
+
+  function saveShowPref(field, visible) {
+    local.show[field] = visible;
+    try {
+      window.localStorage.setItem('monster.labels.show.' + field, visible ? '1' : '0');
+    } catch (error) {
+      /* Sin almacenamiento, el cambio dura hasta recargar la página. */
+    }
+  }
 
   function el(id) {
     return document.getElementById(id);
@@ -54,8 +77,6 @@
         App.escapeHtml(size.label) + '</option>';
     }).join('');
     local.size = findSize(select.value);
-    setText('label-preview-hint', 'Tamaño ' + local.size.label + ' · Code128 · ' +
-      local.config.sizes.length + ' formatos disponibles.');
   }
 
   function isProcessLabel(candidate) {
@@ -78,6 +99,16 @@
       candidate.color,
       candidate.memory_gb ? candidate.memory_gb + ' GB' : ''
     ].filter(Boolean).join(' · ');
+    const serialHtml = local.show.imei
+      ? '<span class="label-process-serial-lbl">' + App.escapeHtml(serialLabel) + ':</span> ' +
+        App.escapeHtml(serialValue)
+      : '';
+    const detailsHtml = details
+      ? '<span class="label-process-details">' + (serialHtml ? '· ' : '') + App.escapeHtml(details) + '</span>'
+      : '';
+    const serialLine = serialHtml || detailsHtml
+      ? '  <div class="label-process-serial">' + [serialHtml, detailsHtml].filter(Boolean).join(' ') + '</div>'
+      : '';
 
     const parts = [
       '<div class="label-process-header">',
@@ -86,10 +117,7 @@
       '<div class="label-process-repair">' + App.escapeHtml(repairTypeName) + '</div>',
       '<div class="label-process-body">',
       '  <div class="label-process-title">' + App.escapeHtml(title) + '</div>',
-      '  <div class="label-process-serial"><span class="label-process-serial-lbl">' +
-        App.escapeHtml(serialLabel) + ':</span> ' + App.escapeHtml(serialValue) +
-        (details ? ' <span class="label-process-details">· ' + App.escapeHtml(details) + '</span>' : '') +
-        '</div>',
+      serialLine,
       '</div>',
     ];
 
@@ -156,11 +184,13 @@
     if (variant) {
       parts.push('<div class="label-variant">' + App.escapeHtml(variant) + '</div>');
     }
-    if (candidate.imei) {
+    if (candidate.imei && local.show.imei) {
       parts.push('<div class="label-imei">' + App.escapeHtml(candidate.serial_label || 'IMEI') +
         ' ' + App.escapeHtml(candidate.imei) + '</div>');
     }
-    parts.push('<div class="label-price">' + App.escapeHtml(App.formatMoney(candidate.price)) + '</div>');
+    if (local.show.price) {
+      parts.push('<div class="label-price">' + App.escapeHtml(App.formatMoney(candidate.price)) + '</div>');
+    }
     if (candidate.barcode && window.Code128) {
       try {
         parts.push('<div class="label-barcode">' + window.Code128.renderSvg(candidate.barcode, {
@@ -184,7 +214,7 @@
     const kindDesc = kind === 'process'
       ? 'equipos en proceso (taller)'
       : (kind === 'device' ? 'equipos' : kind === 'product' ? 'productos' : 'equipos y productos');
-    setText('label-candidates-hint', local.candidates.length + ' resultado(s) para ' + kindDesc + '.');
+    setText('label-candidates-hint', local.candidates.length + (local.candidates.length === 1 ? ' resultado en ' : ' resultados en ') + kindDesc);
     if (!local.candidates.length) {
       container.innerHTML = '<p class="empty-state"><strong>Sin resultados</strong>Cambia el tipo o el texto de búsqueda.</p>';
       return;
@@ -200,13 +230,16 @@
         : 'SKU ' + candidate.sku + ' · Stock ' + (candidate.quantity || 0);
 
       const priceHtml = isProcess
-        ? '<span class="candidate-price" style="font-size:12px;color:var(--ink-soft);font-weight:700;">Taller</span>'
+        ? ''
         : '<span class="candidate-price">' + App.formatMoney(candidate.price) + '</span>';
-
-      const badgeHtml = isProcess
-        ? '<span class="badge" style="background:#111;color:#fff;border:1px solid #000;font-size:10px;font-weight:900;padding:2px 6px;letter-spacing:0.04em;">PROCESO</span>'
-        : '<span class="badge ' + (isDevice ? 'badge-info' : 'badge-active') + '">' +
+      /* El tipo solo se marca cuando aporta: en taller o al mezclar todo. */
+      let badgeHtml = '';
+      if (isProcess) {
+        badgeHtml = '<span class="badge badge-warning">Taller</span>';
+      } else if (kind === 'all') {
+        badgeHtml = '<span class="badge ' + (isDevice ? 'badge-info' : 'badge-active') + '">' +
           (isDevice ? 'Equipo' : 'Producto') + '</span>';
+      }
 
       return [
         '<label class="candidate-item' + (isProcess ? ' is-process' : '') + '">',
@@ -215,8 +248,7 @@
         '    <strong>' + App.escapeHtml(candidate.title) + '</strong>',
         '    <span class="cell-muted">' + App.escapeHtml(detail) + '</span>',
         '  </span>',
-        '  ' + priceHtml,
-        '  ' + badgeHtml,
+        '  <span class="candidate-side">' + priceHtml + badgeHtml + '</span>',
         '</label>',
       ].join('');
     }).join('');
@@ -226,56 +258,58 @@
     const container = el('label-preview');
     const items = selectedItems();
     setText('label-selected-count', items.length + (items.length === 1 ? ' seleccionada' : ' seleccionadas'));
+    const total = items.length * copyCount();
+    setText('btn-print-labels', !total ? 'Imprimir'
+      : 'Imprimir ' + total + (total === 1 ? ' etiqueta' : ' etiquetas'));
     if (!container) return;
     if (!items.length) {
-      container.innerHTML = '<p class="empty-state">Selecciona al menos una etiqueta.</p>';
+      container.innerHTML = '<p class="empty-state"><strong>Nada seleccionado</strong>Marca un equipo o producto de la lista para ver su etiqueta.</p>';
       return;
     }
     container.innerHTML = items.map(function (candidate) {
       const isDevice = candidate.type === 'device' || candidate.type === 'order';
       const isProcess = isProcessLabel(candidate);
       const key = keyOf(candidate);
+      const safeKey = App.escapeHtml(key);
       let repairSelectHtml = '';
       if (isProcess) {
         const currentRepair = candidate.repair_type_name || 'Cambio de pantalla';
-        const opts = (local.repairTypes || []).map(function (rt) {
-          const sel = (rt.name.toLowerCase() === currentRepair.toLowerCase()) ? ' selected' : '';
-          return '<option value="' + App.escapeHtml(rt.name) + '"' + sel + '>' + App.escapeHtml(rt.name) + '</option>';
-        }).join('');
-        repairSelectHtml = '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;margin:0 8px;">' +
-          '<span class="muted">Reparación:</span>' +
-          '<select data-repair-select="' + App.escapeHtml(key) + '" style="font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);">' +
-          opts +
-          '</select></label>';
+        const names = (local.repairTypes || []).map(function (rt) { return rt.name; });
+        const known = names.some(function (name) {
+          return name.toLowerCase() === currentRepair.toLowerCase();
+        });
+        if (!known) names.unshift(currentRepair);
+        repairSelectHtml = '<select class="labels-repair" data-repair-select="' + safeKey +
+          '" aria-label="Tipo de reparación">' + names.map(function (name) {
+          const sel = name.toLowerCase() === currentRepair.toLowerCase() ? ' selected' : '';
+          return '<option value="' + App.escapeHtml(name) + '"' + sel + '>' + App.escapeHtml(name) + '</option>';
+        }).join('') + '</select>';
       }
-      const toggleBar = isDevice ? (
-        '<div class="label-preview-actions" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;">' +
-        '  <div style="display:flex;align-items:center;">' +
-        '    <span class="small muted">' + (isProcess ? 'Diseño: <strong>Reparación / Taller</strong>' : 'Diseño: <strong>Venta</strong>') + '</span>' +
-        '    ' + repairSelectHtml +
-        '  </div>' +
-        '  <button class="btn btn-ghost btn-xs" type="button" data-label-toggle="' + App.escapeHtml(key) + '" style="font-size:11px;padding:2px 8px;">' +
-        '    Cambiar a ' + (isProcess ? 'Venta' : 'Reparación') +
-        '  </button>' +
-        '</div>'
-      ) : '';
-      return '<div class="label-preview-wrapper" style="margin-bottom:12px;">' +
-        toggleBar +
-        labelHtml(candidate, local.size) +
-        '</div>';
+      const modeButton = function (mode, text, active) {
+        return '<button type="button" data-label-mode="' + mode + '" data-label-key="' + safeKey +
+          '" aria-pressed="' + active + '">' + text + '</button>';
+      };
+      const controls = isDevice
+        ? '<div class="labels-item-controls"><div class="labels-modes" role="group" aria-label="Diseño de la etiqueta">' +
+          modeButton('sale', 'Venta', !isProcess) + modeButton('process', 'Reparación', isProcess) +
+          '</div>' + repairSelectHtml + '</div>'
+        : '';
+      return '<div class="labels-item">' + labelHtml(candidate, local.size) + controls + '</div>';
     }).join('');
 
     // Asignar listeners para cambiar diseño
-    container.querySelectorAll('[data-label-toggle]').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        const itemKey = btn.getAttribute('data-label-toggle');
-        const item = local.selected.get(itemKey);
-        if (item) {
-          const currentProcess = isProcessLabel(item);
-          item.forceMode = currentProcess ? 'sale' : 'process';
-          renderPreview();
-        }
+    container.querySelectorAll('[data-label-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const item = local.selected.get(btn.getAttribute('data-label-key'));
+        if (!item) return;
+        const mode = btn.getAttribute('data-label-mode');
+        const itemKey = btn.getAttribute('data-label-key');
+        item.forceMode = mode;
+        renderCandidates();
+        renderPreview();
+        // La vista previa se vuelve a dibujar: devolver el foco al botón.
+        const again = container.querySelector('[data-label-key="' + itemKey + '"][data-label-mode="' + mode + '"]');
+        if (again) again.focus();
       });
     });
 
@@ -497,13 +531,22 @@
     }, 350));
     el('label-size').addEventListener('change', function () {
       local.size = findSize(el('label-size').value);
-      setText('label-preview-hint', 'Tamaño ' + local.size.label + ' · Code128.');
       renderPreview();
     });
     el('label-copies').addEventListener('change', function () {
       if (copyCount() !== Number(el('label-copies').value)) {
         el('label-copies').value = copyCount();
       }
+      renderPreview();
+    });
+    [['label-show-imei', 'imei'], ['label-show-price', 'price']].forEach(function (pair) {
+      const input = el(pair[0]);
+      if (!input) return;
+      input.checked = local.show[pair[1]];
+      input.addEventListener('change', function () {
+        saveShowPref(pair[1], input.checked);
+        renderPreview();
+      });
     });
     el('btn-select-all').addEventListener('click', function () {
       local.candidates.forEach(function (candidate) {

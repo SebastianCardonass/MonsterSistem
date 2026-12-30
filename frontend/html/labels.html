@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/css/SweetAlert.css">
   <link rel="stylesheet" href="/css/styles.css?v=20261105j">
   <link rel="stylesheet" href="/css/theme.css?v=20261105j">
-  <link rel="stylesheet" href="/css/ui.css?v=20261218nav">
+  <link rel="stylesheet" href="/css/ui.css?v=20261230b">
   <script src="/js/theme.js?v=20271217b"></script>
 </head>
 <body>
@@ -87,7 +87,7 @@
         <div>
           <span class="eyebrow">Fase 2</span>
           <h1>Etiquetas</h1>
-          <p>Imprime etiquetas con Code128 para equipos serializados y productos por cantidad.</p>
+          <p>Elige los equipos, ajusta la etiqueta e imprime.</p>
         </div>
         <div class="page-actions">
           <label class="store-picker" data-store-picker>
@@ -95,75 +95,85 @@
             <select id="page-store" aria-label="Tienda de trabajo"></select>
           </label>
           <button class="btn btn-ghost" id="btn-labels-refresh" type="button">Actualizar</button>
-          <button class="btn btn-primary" id="btn-print-labels" type="button">Imprimir seleccionadas</button>
         </div>
       </section>
 
-      <article class="card">
-        <div class="filter-bar label-filters">
-          <div class="form-group">
-            <label for="label-kind">Tipo</label>
-            <select id="label-kind">
-              <option value="device">Equipos serializados</option>
-              <option value="process">Equipos en proceso (taller)</option>
-              <option value="product">Productos por cantidad</option>
-              <option value="all">Todos</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="label-search">Buscar</label>
-            <div class="input-with-cam">
-              <input type="search" id="label-search" placeholder="IMEI, nombre, SKU o código">
-              <button class="btn-cam-trigger" id="btn-labels-cam" type="button" aria-label="Escanear con cámara" title="Escanear con cámara del celular">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="label-size">Tamaño</label>
-            <select id="label-size"></select>
-          </div>
-          <div class="form-group">
-            <label for="label-copies">Copias por etiqueta</label>
-            <input type="number" id="label-copies" min="1" max="100" step="1" value="1">
-          </div>
-        </div>
-      </article>
-
-      <div class="label-layout mt-3">
-        <article class="card label-picker">
+      <div class="labels-workspace">
+        <article class="card labels-picker">
           <div class="card-header">
             <div>
-              <h2>Seleccionar etiquetas</h2>
-              <p id="label-candidates-hint">Elige equipos o productos para previsualizar.</p>
+              <h2>Equipos y productos</h2>
+              <p id="label-candidates-hint">Cargando…</p>
             </div>
-            <span class="badge" id="label-selected-count">0 seleccionadas</span>
           </div>
-          <div class="page-actions mb-2">
-            <button class="btn btn-ghost btn-sm" id="btn-select-all" type="button">Seleccionar visibles</button>
-            <button class="btn btn-ghost btn-sm" id="btn-clear-selection" type="button">Limpiar selección</button>
+          <div class="labels-search">
+            <div class="form-group">
+              <label for="label-search">Buscar</label>
+              <div class="input-with-cam">
+                <input type="search" id="label-search" placeholder="IMEI, nombre, SKU o código">
+                <button class="btn-cam-trigger" id="btn-labels-cam" type="button" aria-label="Escanear con cámara" title="Escanear con cámara del celular">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="label-kind">Tipo</label>
+              <select id="label-kind">
+                <option value="device">Equipos serializados</option>
+                <option value="process">Equipos en proceso (taller)</option>
+                <option value="product">Productos por cantidad</option>
+                <option value="all">Todos</option>
+              </select>
+            </div>
+          </div>
+          <div class="labels-selection">
+            <strong id="label-selected-count" aria-live="polite">0 seleccionadas</strong>
+            <span class="labels-selection-actions">
+              <button class="labels-link" id="btn-select-all" type="button">Seleccionar todo</button>
+              <button class="labels-link" id="btn-clear-selection" type="button">Limpiar</button>
+            </span>
           </div>
           <div id="label-candidates" class="candidate-list">
             <p class="empty-state">Cargando candidatos…</p>
           </div>
         </article>
 
-        <article class="card label-preview-card">
+        <article class="card labels-sheet">
           <div class="card-header">
             <div>
-              <h2>Vista previa</h2>
-              <p id="label-preview-hint">Las etiquetas usan Code128 y el tamaño elegido.</p>
+              <h2>Etiqueta</h2>
+              <p id="label-preview-hint">Vista previa de lo que se va a imprimir.</p>
             </div>
           </div>
-          <div id="label-preview" class="label-preview-grid">
+          <div class="labels-options">
+            <div class="form-group">
+              <label for="label-size">Tamaño</label>
+              <select id="label-size"></select>
+            </div>
+            <div class="form-group">
+              <label for="label-copies">Copias de cada una</label>
+              <input type="number" id="label-copies" min="1" max="100" step="1" value="1">
+            </div>
+            <div class="label-switches" role="group" aria-label="Datos que salen en la etiqueta">
+              <label class="switch-row">
+                <span>Mostrar IMEI</span>
+                <input type="checkbox" role="switch" id="label-show-imei" checked>
+              </label>
+              <label class="switch-row">
+                <span>Mostrar precio</span>
+                <input type="checkbox" role="switch" id="label-show-price" checked>
+              </label>
+            </div>
+          </div>
+          <div id="label-preview" class="labels-canvas">
             <p class="empty-state">Selecciona al menos una etiqueta.</p>
+          </div>
+          <div class="labels-footer">
+            <p class="muted xs" id="label-print-note">En el diálogo de impresión elige la impresora de etiquetas, el papel del mismo tamaño y escala 100 %.</p>
+            <button class="btn btn-primary" id="btn-print-labels" type="button">Imprimir</button>
           </div>
         </article>
       </div>
-
-      <p class="muted xs mt-2" id="label-print-note">
-        La impresión usa el diálogo del navegador: elige la impresora de etiquetas y un papel del mismo tamaño que el rollo. La escala debe quedar en 100 %; los márgenes ya van en cero.
-      </p>
     </main>
   </div>
 
@@ -175,7 +185,7 @@
   <script src="/js/shell.js?v=20261218a" defer></script>
   <script src="/js/alerts.js?v=20261104g" defer></script>
   <script src="/js/code128.js?v=20261104g" defer></script>
-  <script src="/js/labels.js?v=20261108d" defer></script>
+  <script src="/js/labels.js?v=20261230b" defer></script>
   <script src="/js/pwa.js?v=20261104g" defer></script>
 </body>
 </html>

@@ -444,6 +444,94 @@
   }
 
   // -----------------------------------------------------------------------
+  // WhatsApp
+  // -----------------------------------------------------------------------
+  function renderWhatsapp(status) {
+    const badge = el('whatsapp-badge');
+    let message;
+    if (!status.configured) {
+      message = 'El bot todavía no está configurado en el servidor.';
+    } else if (status.linked) {
+      message = 'Vinculado' + (status.phone_ending ? ' al número terminado en ' + status.phone_ending : '') +
+        '. Consultas: ' + (status.scope || 'tu tienda').toLowerCase() + '.';
+    } else {
+      message = 'Pulsa «Vincular WhatsApp» y envía el mensaje que aparece escrito, sin cambiarlo.';
+    }
+    setText('whatsapp-status', message);
+    setText('whatsapp-hint', '');
+    if (badge) {
+      badge.textContent = status.linked ? 'Vinculado' : 'Sin vincular';
+      badge.className = 'badge ' + (status.linked ? 'badge-active' : 'badge-info');
+    }
+    showButton('btn-whatsapp-link', status.configured);
+    const linkButton = el('btn-whatsapp-link');
+    if (linkButton) linkButton.textContent = status.linked ? 'Vincular otro número' : 'Vincular WhatsApp';
+    showButton('btn-whatsapp-unlink', status.linked);
+  }
+
+  async function loadWhatsapp() {
+    if (!el('whatsapp-card')) return;
+    try {
+      renderWhatsapp(await App.api('/api/whatsapp/link'));
+    } catch (error) {
+      setText('whatsapp-status', 'No se pudo consultar el estado de WhatsApp.');
+    }
+  }
+
+  async function linkWhatsapp() {
+    const button = el('btn-whatsapp-link');
+    if (button) button.disabled = true;
+    try {
+      const startedAt = Date.now();
+      const before = (await App.api('/api/whatsapp/link')).linked_at;
+      const result = await App.api('/api/whatsapp/link', { method: 'POST' });
+      window.open(result.url, '_blank', 'noopener');
+      setText(
+        'whatsapp-status',
+        'Envía el mensaje que quedó escrito en WhatsApp. El código vence en ' +
+          result.expires_in_minutes + ' minutos.'
+      );
+      const hint = el('whatsapp-hint');
+      if (hint) {
+        hint.innerHTML = 'Si no se abrió, usa este enlace: <a href="' + App.escapeHtml(result.url) +
+          '" target="_blank" rel="noopener">' + App.escapeHtml(result.url) + '</a>';
+      }
+      pollWhatsapp(before, startedAt + result.expires_in_minutes * 60 * 1000);
+    } catch (error) {
+      await App.showError(error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  // Espera a que llegue el mensaje, sin recargar la página.
+  function pollWhatsapp(before, deadline) {
+    if (Date.now() > deadline) return;
+    window.setTimeout(async function () {
+      try {
+        const status = await App.api('/api/whatsapp/link');
+        if (status.linked && status.linked_at !== before) {
+          renderWhatsapp(status);
+          App.toast('WhatsApp vinculado.', 'success');
+          return;
+        }
+      } catch (error) {
+        return;
+      }
+      pollWhatsapp(before, deadline);
+    }, 5000);
+  }
+
+  async function unlinkWhatsapp() {
+    try {
+      renderWhatsapp(await App.api('/api/whatsapp/link', { method: 'DELETE' }));
+      App.toast('WhatsApp desvinculado.', 'success');
+    } catch (error) {
+      await App.showError(error);
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // Eventos
   // -----------------------------------------------------------------------
   function bindEvents() {
@@ -498,6 +586,8 @@
       ['btn-telegram-link', linkTelegram],
       ['btn-telegram-test', testTelegram],
       ['btn-telegram-unlink', unlinkTelegram],
+      ['btn-whatsapp-link', linkWhatsapp],
+      ['btn-whatsapp-unlink', unlinkWhatsapp],
     ].forEach(function (pair) {
       const button = el(pair[0]);
       if (button) button.addEventListener('click', pair[1]);
@@ -515,6 +605,7 @@
       });
       bindEvents();
       loadTelegram();
+      loadWhatsapp();
       await loadSettings();
     } catch (error) {
       await App.showError(error);

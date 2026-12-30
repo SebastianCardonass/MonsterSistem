@@ -23,7 +23,8 @@ from utils.errors import ApiError
 from utils.permissions import get_permissions
 from utils.responses import ok
 from utils.serializers import serialize_user
-from utils.validations import get_json_object, require_text, validate_password
+from utils.store_access import activate_store, assigned_stores
+from utils.validations import get_json_object, require_int, require_text, validate_password
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -31,6 +32,11 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 def _session_payload(db, user, csrf_token: str) -> dict:
     return {
         "user": serialize_user(db, user),
+        # Tiendas entre las que puede cambiar un administrador.
+        "stores": [
+            {"id": store.id, "name": store.name, "code": store.code}
+            for store in assigned_stores(db, user)
+        ],
         "permissions": get_permissions(user.role),
         "csrf_token": csrf_token,
         "config": {
@@ -85,6 +91,34 @@ def me():
         set_csrf_cookie(response, csrf_token)
         return response
     return ok(_session_payload(db, user, csrf_token))
+
+
+@auth_bp.post("/switch-store")
+@login_required
+def switch_store():
+    """Cambia la tienda activa de esta sesión sin volver a iniciar sesión."""
+    store_id = require_int(get_json_object(), "store_id", "La tienda")
+    db = get_db()
+    user = get_current_user()
+    previous = user.store_id
+    if not activate_store(db, user, store_id):
+        raise ApiError("No tienes acceso a esa tienda.", 403)
+    if store_id != previous:
+        log_audit(
+            db,
+            user=user,
+            action="switch_store",
+            entity_type="store",
+            entity_id=store_id,
+            store_id=store_id,
+            details={"from_store_id": previous},
+        )
+        db.commit()
+
+    csrf_token = request.cookies.get(Config.CSRF_COOKIE_NAME) or generate_csrf_token()
+    response = ok(_session_payload(db, user, csrf_token))
+    set_auth_cookies(response, create_access_token(user), csrf_token)
+    return response
 
 
 @auth_bp.post("/logout")

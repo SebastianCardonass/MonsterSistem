@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/css/SweetAlert.css">
   <link rel="stylesheet" href="/css/styles.css?v=20261105j">
   <link rel="stylesheet" href="/css/theme.css?v=20261105j">
-  <link rel="stylesheet" href="/css/ui.css?v=20261218nav">
+  <link rel="stylesheet" href="/css/ui.css?v=20261230stores">
   <script src="/js/theme.js?v=20271217b"></script>
 </head>
 <body>
@@ -221,6 +221,22 @@
         <p class="form-hint mt-2" id="telegram-hint"></p>
       </article>
 
+      <article class="card mt-3" id="whatsapp-card">
+        <div class="card-header">
+          <div>
+            <h2>WhatsApp</h2>
+            <p>Busca equipos con /buscar iphone 13 y descarga los reportes en Excel y el cierre del día en PDF desde tu WhatsApp.</p>
+          </div>
+          <span class="badge" id="whatsapp-badge">—</span>
+        </div>
+        <p class="small" id="whatsapp-status" role="status" aria-live="polite">Cargando…</p>
+        <div class="row mt-2">
+          <button class="btn btn-primary" id="btn-whatsapp-link" type="button" hidden>Vincular WhatsApp</button>
+          <button class="btn btn-ghost" id="btn-whatsapp-unlink" type="button" hidden>Desvincular</button>
+        </div>
+        <p class="form-hint mt-2" id="whatsapp-hint"></p>
+      </article>
+
       <article class="card mt-3">
         <div class="card-header">
           <div>
@@ -251,11 +267,11 @@
 
   <script src="/js/SweetAlert.js" defer></script>
   <script src="/js/camera-scanner.js?v=20261105e" defer></script>
-  <script src="/js/app.js?v=20261218nav" defer></script>
+  <script src="/js/app.js?v=20261230stores" defer></script>
   <script src="/js/shell.js?v=20261218a" defer></script>
   <script src="/js/alerts.js?v=20261104g" defer></script>
   <script src="/js/pwa.js?v=20261104g" defer></script>
-  <script src="/js/settings.js?v=20261230recibo" defer></script>
+  <script src="/js/settings.js?v=20261230whatsapp" defer></script>
 </body>
 </html>
 

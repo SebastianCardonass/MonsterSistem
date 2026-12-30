@@ -3760,3 +3760,116 @@ html.nav-anim .sidebar {
     flex: 1;
   }
 }
+
+/* Selector de tienda para administradores con varias tiendas */
+#users-table .nowrap {
+  white-space: nowrap;
+}
+
+.store-switcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.store-switcher svg {
+  position: absolute;
+  left: 10px;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.store-switcher select {
+  width: auto;
+  max-width: 220px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 30px 0 34px;
+  border: 1px solid var(--topbar-line);
+  border-radius: var(--radius-sm);
+  background-color: var(--topbar-field);
+  color: var(--topbar-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.store-switcher select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.extra-stores[hidden],
+.extra-stores [hidden] {
+  display: none !important;
+}
+
+.extra-stores-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 4px 16px;
+}
+
+.extra-stores-list .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.extra-stores-list input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+@media (max-width: 899px) {
+  .store-switcher select {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* En celular el selector ocupa el lugar del logo y del buscador; las
+     páginas siguen a un toque en el botón Menú de abajo. */
+  .has-store-switcher .brand,
+  .has-store-switcher .topbar-search {
+    display: none;
+  }
+
+  .has-store-switcher .icon-btn,
+  .has-store-switcher .btn {
+    flex-shrink: 0;
+  }
+
+  .has-store-switcher .topbar-actions {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .has-store-switcher .store-switcher {
+    flex: 1 1 0;
+  }
+
+  .store-switcher select {
+    width: 100%;
+    max-width: none;
+    padding-right: 22px;
+    padding-left: 32px;
+    font-size: 14px;
+  }
+}

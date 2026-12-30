@@ -17,6 +17,7 @@ from config import Config
 from database import get_db
 from models import User
 from utils.errors import ApiError
+from utils.store_access import activate_store
 
 _TOKEN_SUBJECT_RE = re.compile(r"^\d+$")
 
@@ -144,6 +145,12 @@ def get_current_user() -> Optional[User]:
         str(payload.get("ph", "")), _password_fingerprint(user.password_hash)
     ):
         return None
+
+    # La sesión recuerda la tienda elegida. Si ya no está asignada, se vuelve
+    # a la principal.
+    claim = payload.get("store_id")
+    if claim is not None and claim != user.home_store_id:
+        activate_store(db, user, claim)
 
     g._monster_user = user  # type: ignore[attr-defined]
     return user

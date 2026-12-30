@@ -26,6 +26,7 @@ from .telegram import telegram_bp
 from .users import users_bp
 from .vitrina import vitrina_bp
 from .warranties import warranties_bp
+from .whatsapp import whatsapp_bp
 
 
 def register_blueprints(app) -> None:
@@ -56,3 +57,4 @@ def register_blueprints(app) -> None:
     app.register_blueprint(device_photos_bp)
     app.register_blueprint(vitrina_bp)
     app.register_blueprint(telegram_bp)
+    app.register_blueprint(whatsapp_bp)

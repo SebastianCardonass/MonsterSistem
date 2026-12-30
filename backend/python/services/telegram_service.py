@@ -31,7 +31,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Date, func, select
+from sqlalchemy import Date, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -52,6 +52,7 @@ from utils.errors import ApiError
 from utils.labels import payment_label
 from utils.query import business_date_filters
 from utils.serializers import aware
+from utils.store_access import assigned_stores, each_store, in_store
 from utils.validations import DEVICE_WARNING_LABELS
 
 logger = logging.getLogger("monster.telegram")
@@ -251,21 +252,21 @@ def _breakdown_text(method: str, breakdown: dict) -> str:
 # ---------------------------------------------------------------------------
 def _admin_chats(db: Session, store_id: Optional[int]) -> list[int]:
     rows = db.execute(
-        select(TelegramLink.chat_id, User.role, User.store_id)
+        select(TelegramLink.chat_id)
         .join(User, User.id == TelegramLink.user_id)
         .where(
             TelegramLink.chat_id.is_not(None),
             User.is_active.is_(True),
             User.deleted_at.is_(None),
-            User.role.in_(ADMIN_ROLES),
+            or_(
+                User.role == "superadministrador",
+                (User.role == "administrador") & in_store(store_id)
+                if store_id is not None
+                else false(),
+            ),
         )
     ).all()
-    return [
-        int(chat_id)
-        for chat_id, role, user_store in rows
-        if role == "superadministrador"
-        or (store_id is not None and user_store is not None and int(user_store) == int(store_id))
-    ]
+    return [int(chat_id) for (chat_id,) in rows]
 
 
 def _notify(db: Session, store_id: Optional[int], text: str) -> None:
@@ -528,6 +529,15 @@ def _link_for(db: Session, user_id: int) -> Optional[TelegramLink]:
     return db.scalars(select(TelegramLink).where(TelegramLink.user_id == user_id)).first()
 
 
+def scope_label(db: Session, actor: User) -> str:
+    if actor.role == "superadministrador":
+        return "Todas las tiendas"
+    stores = assigned_stores(db, actor)
+    if len(stores) < 2:
+        return "Tu tienda"
+    return "Tus tiendas: " + ", ".join(store.name for store in stores)
+
+
 def link_status(db: Session, actor: User) -> dict:
     _require_admin(actor)
     link = _link_for(db, actor.id)
@@ -537,7 +547,7 @@ def link_status(db: Session, actor: User) -> dict:
         "linked": linked,
         "telegram_username": link.telegram_username if linked else None,
         "linked_at": link.linked_at.isoformat() if linked and link.linked_at else None,
-        "scope": "Todas las tiendas" if actor.role == "superadministrador" else "Tu tienda",
+        "scope": scope_label(db, actor),
     }
 
 
@@ -677,7 +687,10 @@ def _link_chat(db: Session, chat: dict, sender: dict, code: str) -> str:
     link.linked_at = now
     link.updated_at = now
     db.flush()
-    scope = "todas las tiendas" if user.role == "superadministrador" else "tu tienda"
+    if user.role == "superadministrador":
+        scope = "todas las tiendas"
+    else:
+        scope = "tus tiendas" if len(assigned_stores(db, user)) > 1 else "tu tienda"
     return (
         f"✅ Listo, <b>{_e(user.full_name)}</b>. Este chat quedó vinculado a MONSTER.\n"
         f"Recibirás avisos de ventas, garantías y compras de usados de {scope}.\n\n" + HELP_TEXT
@@ -862,6 +875,11 @@ def _used_purchases_total(db: Session, actor: User, start: date, end: date) -> d
 
 
 def cuadre_text(db: Session, actor: User) -> str:
+    """Cuadre de hoy. Con varias tiendas asignadas, uno completo por cada una."""
+    return "\n\n".join(_cuadre_text(db, actor) for _ in each_store(db, actor))
+
+
+def _cuadre_text(db: Session, actor: User) -> str:
     from services import cash_service
 
     today = _today_for(db, actor)
@@ -1003,7 +1021,12 @@ def search_text(db: Session, actor: User, query: str) -> str:
     query = (query or "").strip()[:80]
     if len(query) < 2:
         return "Escribe qué buscas, por ejemplo: <code>/buscar iphone 14</code> o los últimos dígitos del IMEI."
-    stores = {store.id: store for store in _stores_for(db, actor)}
+    # Un administrador con varias tiendas busca en todas a la vez.
+    stores = {
+        store.id: store
+        for _ in each_store(db, actor)
+        for store in _stores_for(db, actor)
+    }
     if not stores:
         return "No tienes una tienda asignada."
     terms = _like_terms(query)
@@ -1135,7 +1158,9 @@ def _handle_report_command(db: Session, actor: User, chat_id: int, args: list[st
 
 def _send_report(db: Session, actor: User, chat_id: int, start: date, end: date, title: str) -> None:
     try:
-        text = sales_report_text(db, actor, start, end, title)
+        text = "\n\n".join(
+            sales_report_text(db, actor, start, end, title) for _ in each_store(db, actor)
+        )
     except ApiError as error:
         text = f"⚠️ {_e(error.message)}"
     _reply(chat_id, text)

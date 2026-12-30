@@ -231,7 +231,7 @@
   async function sendPhoto(deviceId, blob) {
     const form = new FormData();
     form.append('photo', blob, 'foto.jpg');
-    const headers = { Accept: 'application/json' };
+    const headers = Object.assign({ Accept: 'application/json' }, App.storeHeaders());
     const token = App.getCsrf();
     if (token) headers['X-CSRF-Token'] = token;
     const response = await window.fetch('/api/device-photos/devices/' + deviceId + '/photos', {

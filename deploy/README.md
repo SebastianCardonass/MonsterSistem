@@ -266,3 +266,71 @@ cd /srv/monster
 runuser -u monster -- .venv/bin/python backend/db/migrations/apply_migration.py backend/db/migrations/20261221_add_device_warnings.sql
 systemctl reload monster
 ```
+
+### Administradores con varias tiendas (2026-12-30)
+
+En *Usuarios*, el superadministrador marca en **También administra** las tiendas
+adicionales de un administrador. Esa persona cambia de tienda con el selector de
+la barra de arriba. Trabaja en una sola a la vez y no ve las que no tiene
+asignadas.
+
+Aplica la migración **antes** de recargar, porque el código nuevo consulta la
+tabla `user_stores`:
+
+```bash
+cd /srv/monster
+runuser -u monster -- .venv/bin/python backend/db/migrations/apply_migration.py backend/db/migrations/20261230_add_user_stores.sql
+systemctl reload monster
+```
+
+### Bot de WhatsApp (2026-12-30)
+
+Consultas para administradores: `/buscar`, `/inventario`, `/reporte`, `/cierre`
+y `/cuadre`. Usa la API oficial de Meta. Los avisos automáticos siguen en
+Telegram. Sin las variables `WHATSAPP_*` el bot queda apagado.
+
+**1. En Meta**
+
+1. En [Meta for Developers](https://developers.facebook.com/apps), crea una app
+   con el caso de uso *Connect with customers through WhatsApp* y asóciala al
+   portafolio comercial de la tienda.
+2. En *API Setup*, agrega el número del bot. No puede estar activo en la app de
+   WhatsApp. Copia el **Phone number ID**. Para una primera prueba sirve el
+   número de prueba que da Meta.
+3. En *App settings > Basic*, copia el **App Secret**.
+4. En *Business Settings > System users*, crea un usuario, asígnale la app y la
+   cuenta de WhatsApp con control total, y genera un token sin vencimiento con
+   los permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
+
+**2. En el servidor**
+
+Agrega al `.env` (nunca los envíes por chat ni los subas a Git):
+
+```ini
+WHATSAPP_NUMBER=573001234567
+WHATSAPP_PHONE_NUMBER_ID=<Phone number ID>
+WHATSAPP_ACCESS_TOKEN=<token del usuario del sistema>
+WHATSAPP_APP_SECRET=<App Secret>
+WHATSAPP_VERIFY_TOKEN=<texto largo inventado>
+```
+
+Con el código ya desplegado, aplica la migración y recarga:
+
+```bash
+cd /srv/monster
+runuser -u monster -- .venv/bin/python backend/db/migrations/apply_migration.py backend/db/migrations/20261230_add_whatsapp.sql
+systemctl reload monster
+```
+
+**3. Conectar y vincular**
+
+1. En la app de Meta, abre *Use cases > Customize > Configuration*. En el
+   webhook pon `https://monsterpos.xyz/api/whatsapp/webhook` y el mismo
+   `WHATSAPP_VERIFY_TOKEN`. Suscribe el campo **messages**.
+2. Publica la app (modo *Live*). En modo desarrollo Meta no envía todos los
+   mensajes.
+3. En MONSTER, abre *Configuración > WhatsApp*, pulsa **Vincular WhatsApp** y
+   envía el mensaje que aparece escrito.
+
+El bot no contesta a quien no esté vinculado. Si no responde, revisa
+`journalctl -u monster | grep WhatsApp`: ahí queda el código de error de Meta.

@@ -110,6 +110,9 @@ def create_app() -> Flask:
         # Webhook de Telegram: llega del Worker sin cookies y va firmado con HMAC.
         if request.endpoint == "telegram.update":
             return None
+        # Webhook de WhatsApp: llega de Meta sin cookies y firmado con el App Secret.
+        if request.endpoint == "whatsapp.webhook":
+            return None
 
         cookie_token = request.cookies.get(Config.CSRF_COOKIE_NAME)
         header_token = request.headers.get(Config.CSRF_HEADER_NAME)
@@ -119,6 +122,24 @@ def create_app() -> Flask:
                 403,
             )
         return None
+
+    # ------------------------------------------------------------------
+    # Una pestaña abierta antes de cambiar de tienda no puede leer ni guardar
+    # en la nueva: el navegador envía la tienda que está mostrando.
+    # ------------------------------------------------------------------
+    @app.before_request
+    def reject_stale_store():
+        shown = request.headers.get("X-Store-Id")
+        if not shown or not request.path.startswith("/api/") or request.path.startswith("/api/auth/"):
+            return None
+        user = get_current_user()
+        if user is None or user.store_id is None or shown == str(user.store_id):
+            return None
+        raise ApiError(
+            "La tienda activa cambió desde que abriste esta página. Recárgala para continuar.",
+            409,
+            {"store_changed": "Recarga la página."},
+        )
 
     # ------------------------------------------------------------------
     # Evita saltarse el login pidiendo los archivos HTML directamente.

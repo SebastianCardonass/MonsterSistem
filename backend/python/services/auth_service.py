@@ -11,6 +11,7 @@ from models import Store, User
 from utils import login_throttle
 from utils.auth import hash_password, verify_password
 from utils.errors import ApiError
+from utils.store_access import activate_store, assigned_stores
 
 # Hash fijo para igualar el tiempo de respuesta cuando el correo no existe.
 _DUMMY_HASH = "$2b$12$d73cbiB0WPbwJlVulDrvx.rTpXwnI6MnAXIR4CxWzu9TYXDsh81/m"
@@ -48,7 +49,10 @@ def authenticate(
     if user.store_id is not None:
         store = db.get(Store, user.store_id)
         if store is None or store.deleted_at is not None or not store.is_active:
-            raise ApiError("La tienda asignada a tu usuario está inactiva.", 403)
+            others = assigned_stores(db, user)
+            if not others:
+                raise ApiError("La tienda asignada a tu usuario está inactiva.", 403)
+            activate_store(db, user, others[0].id)
 
     login_throttle.reset(normalized)
     user.last_login_at = datetime.now(timezone.utc)

@@ -1823,6 +1823,10 @@
     await Promise.all([loadCashStatus(), loadOptions()]);
   }
 
+  document.addEventListener('monster:before-store-switch', function (event) {
+    if (local.cart.length || local.tradeIn) event.preventDefault();
+  });
+
   async function boot() {
     const session = await App.initShell();
     if (!session) return;

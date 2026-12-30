@@ -23,6 +23,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase
 
 
@@ -66,7 +67,8 @@ class User(Base):
     __tablename__ = "users"
 
     id = _id()
-    store_id = Column(BigInteger)
+    # Tienda principal, la que está guardada en la base.
+    home_store_id = Column("store_id", BigInteger)
     full_name = Column(String(150), nullable=False)
     email = Column(String(150), nullable=False)
     password_hash = Column(Text, nullable=False)
@@ -78,6 +80,34 @@ class User(Base):
     created_at = _created_at()
     updated_at = _updated_at()
     deleted_at = _deleted_at()
+
+    # Tienda en la que trabaja ahora un administrador con varias tiendas. Vive
+    # solo en memoria: la sesión la guarda en su JWT (ver utils/store_access.py).
+    _active_store_id = None
+
+    @hybrid_property
+    def store_id(self):
+        """Tienda activa. En consultas SQL es la tienda principal."""
+        return self._active_store_id or self.home_store_id
+
+    @store_id.inplace.setter
+    def _store_id_setter(self, value):
+        self.home_store_id = value
+
+    @store_id.inplace.expression
+    @classmethod
+    def _store_id_expression(cls):
+        return cls.home_store_id
+
+
+class UserStore(Base):
+    """Tienda adicional de un administrador."""
+
+    __tablename__ = "user_stores"
+
+    user_id = Column(BigInteger, primary_key=True, autoincrement=False)
+    store_id = Column(BigInteger, primary_key=True, autoincrement=False)
+    created_at = _created_at()
 
 
 class Person(Base):
@@ -218,6 +248,27 @@ class TelegramUpdate(Base):
     __tablename__ = "telegram_updates"
 
     update_id = Column(BigInteger, primary_key=True, autoincrement=False)
+    created_at = _created_at()
+
+
+class WhatsappLink(Base):
+    __tablename__ = "whatsapp_links"
+
+    id = _id()
+    user_id = Column(BigInteger, nullable=False)
+    wa_user_id = Column(String(160))
+    phone = Column(String(20))
+    link_code = Column(String(40))
+    code_expires_at = Column(DateTime(timezone=True))
+    linked_at = Column(DateTime(timezone=True))
+    created_at = _created_at()
+    updated_at = _updated_at()
+
+
+class WhatsappMessage(Base):
+    __tablename__ = "whatsapp_messages"
+
+    message_id = Column(String(255), primary_key=True)
     created_at = _created_at()
 
 

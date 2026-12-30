@@ -71,6 +71,14 @@ class Config:
     TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     # Opcional: si falta, se consulta una vez con getMe.
     TELEGRAM_BOT_USERNAME: str = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
+    # Bot de WhatsApp (Meta for Developers), solo para consultas. Si falta
+    # alguno de estos valores queda apagado y el resto funciona igual.
+    WHATSAPP_NUMBER: str = "".join(filter(str.isdigit, os.getenv("WHATSAPP_NUMBER", "")))
+    WHATSAPP_PHONE_NUMBER_ID: str = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+    WHATSAPP_ACCESS_TOKEN: str = os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
+    WHATSAPP_APP_SECRET: str = os.getenv("WHATSAPP_APP_SECRET", "").strip()
+    WHATSAPP_VERIFY_TOKEN: str = os.getenv("WHATSAPP_VERIFY_TOKEN", "").strip()
+    WHATSAPP_API_VERSION: str = os.getenv("WHATSAPP_API_VERSION", "").strip() or "v26.0"
 
 
 def validate_config() -> None:

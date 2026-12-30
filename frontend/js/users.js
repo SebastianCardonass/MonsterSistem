@@ -32,6 +32,14 @@
     select.innerHTML = options.join('');
   }
 
+  function storesCell(user) {
+    if (!user.store_name) return '<span class="muted">Todas</span>';
+    const extras = (user.extra_stores || []).map(function (store) {
+      return '<br><span class="muted small nowrap">+ ' + window.App.escapeHtml(store.name) + '</span>';
+    });
+    return window.App.escapeHtml(user.store_name) + extras.join('');
+  }
+
   function renderTable() {
     const tbody = document.getElementById('users-tbody');
     const count = document.getElementById('users-count');
@@ -68,7 +76,7 @@
           (self ? ' <span class="badge">Tú</span>' : '') + '</td>',
           '  <td class="cell-mono">' + window.App.escapeHtml(user.email) + '</td>',
           '  <td><span class="badge badge-role badge-' + user.role + '">' + window.App.escapeHtml(window.App.roleLabel(user.role)) + '</span></td>',
-          '  <td>' + (user.store_name ? window.App.escapeHtml(user.store_name) : '<span class="muted">Todas</span>') + '</td>',
+          '  <td>' + storesCell(user) + '</td>',
           '  <td>' + (user.phone ? window.App.escapeHtml(user.phone) : '<span class="muted">—</span>') + '</td>',
           '  <td>' + active + '</td>',
           '  <td class="cell-muted">' + window.App.formatDateTime(user.last_login_at) + '</td>',
@@ -147,6 +155,16 @@
       })
       .join('');
 
+    const extraIds = (editing && user.extra_stores || []).map(function (store) { return store.id; });
+    const extraChecks = local.stores
+      .filter(function (store) { return store.is_active || extraIds.indexOf(store.id) !== -1; })
+      .map(function (store) {
+        return '<label class="checkbox-row" data-extra-store="' + store.id + '">' +
+          '<input type="checkbox" value="' + store.id + '"' + (extraIds.indexOf(store.id) !== -1 ? ' checked' : '') + '>' +
+          '<span>' + window.App.escapeHtml(store.name + (store.is_active ? '' : ' (inactiva)')) + '</span></label>';
+      })
+      .join('');
+
     return [
       '<div class="form-grid">',
       '  <div class="form-group span-2">',
@@ -185,6 +203,11 @@
             '    </select>',
             '    <span class="form-hint">Los superadministradores no tienen tienda asignada.</span>',
             '  </div>',
+            '  <div class="form-group span-2 extra-stores" id="user-extra-wrap" role="group" aria-labelledby="user-extra-label" hidden>',
+            '    <span class="form-label" id="user-extra-label">También administra</span>',
+            '    <div class="extra-stores-list">' + extraChecks + '</div>',
+            '    <span class="form-hint">Podrá cambiar entre sus tiendas desde la barra de arriba.</span>',
+            '  </div>',
           ].join('')
         : [
             '  <div class="form-group span-2">',
@@ -212,6 +235,17 @@
     const isSuper = role.value === 'superadministrador';
     store.disabled = isSuper || role.disabled;
     if (isSuper) store.value = '';
+
+    // Solo un administrador puede tener varias tiendas, y la principal no se repite.
+    const wrap = document.getElementById('user-extra-wrap');
+    if (!wrap) return;
+    let available = 0;
+    wrap.querySelectorAll('[data-extra-store]').forEach(function (row) {
+      const isMain = row.getAttribute('data-extra-store') === store.value;
+      row.hidden = isMain;
+      if (!isMain) available += 1;
+    });
+    wrap.hidden = role.value !== 'administrador' || !store.value || !available;
   }
 
   async function openUserModal(user) {
@@ -238,6 +272,7 @@
         if (role) {
           role.addEventListener('change', syncRoleStore);
           if (!role.disabled) role.value = editing ? user.role : 'vendedor';
+          document.getElementById('user-store').addEventListener('change', syncRoleStore);
           syncRoleStore();
         }
         const name = document.getElementById('user-full-name');
@@ -285,6 +320,12 @@
         if (local.isSuper && roleEl && !roleEl.disabled) {
           payload.role = role;
           payload.store_id = role === 'superadministrador' ? null : Number(storeId);
+          if (role === 'administrador') {
+            payload.extra_store_ids = Array.from(
+              document.querySelectorAll('#user-extra-wrap input:checked')
+            ).map(function (input) { return Number(input.value); })
+              .filter(function (id) { return id !== payload.store_id; });
+          }
         }
 
         if (!editing) {

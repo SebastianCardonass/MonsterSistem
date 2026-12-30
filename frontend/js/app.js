@@ -20,8 +20,10 @@
     shellReady: false,
     alertsHandler: null,
     storeId: null,
+    stores: [],
   };
 
+  const ACTIVE_STORE_STORAGE = 'monster_active_store';
   const SIDEBAR_STORAGE = 'monster_sidebar_collapsed';
 
   function readSidebarPreference() {
@@ -96,10 +98,18 @@
   // -----------------------------------------------------------------------
   // API
   // -----------------------------------------------------------------------
+  /* Tienda que muestra esta página. El servidor rechaza la solicitud si la
+     tienda activa ya es otra (por ejemplo, se cambió en otra pestaña). */
+  function storeHeaders() {
+    const user = state.user;
+    if (!user || user.role === 'superadministrador' || !user.store_id) return {};
+    return { 'X-Store-Id': String(user.store_id) };
+  }
+
   async function api(path, options) {
     const opts = options || {};
     const method = (opts.method || 'GET').toUpperCase();
-    const headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
+    const headers = Object.assign({ Accept: 'application/json' }, storeHeaders(), opts.headers || {});
     const fetchOptions = {
       method: method,
       credentials: 'same-origin',
@@ -174,10 +184,86 @@
   function applySession(data) {
     state.user = data.user || null;
     state.permissions = Array.isArray(data.permissions) ? data.permissions : [];
+    state.stores = Array.isArray(data.stores) ? data.stores : [];
     if (data.config) state.config = Object.assign(state.config, data.config);
     setCsrf(data.csrf_token);
     renderShell();
+    renderStoreSwitcher();
     applyPermissions();
+  }
+
+  // -----------------------------------------------------------------------
+  // Selector de tienda (administradores con varias tiendas)
+  // -----------------------------------------------------------------------
+  function renderStoreSwitcher() {
+    const actions = document.querySelector('.topbar .topbar-actions');
+    if (!actions || state.stores.length < 2 || document.getElementById('store-switcher')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'store-switcher';
+    wrap.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10v10h16V10"/><path d="M3 10 5 4h14l2 6"/><path d="M9 20v-6h6v6"/></svg>' +
+      '<select id="store-switcher" aria-label="Cambiar de tienda" title="Cambiar de tienda">' +
+      state.stores.map(function (store) {
+        return '<option value="' + store.id + '">' + escapeHtml(store.name) + '</option>';
+      }).join('') +
+      '</select>';
+    actions.insertBefore(wrap, actions.firstChild);
+    document.querySelector('.topbar').classList.add('has-store-switcher');
+
+    const select = wrap.querySelector('select');
+    select.value = String(state.user.store_id);
+    select.addEventListener('change', function () {
+      switchStore(Number(select.value), select);
+    });
+
+    window.addEventListener('storage', function (event) {
+      if (event.key !== ACTIVE_STORE_STORAGE || !event.newValue) return;
+      if (event.newValue.split(':')[0] === String(state.user.store_id)) return;
+      fire({
+        icon: 'info',
+        title: 'Cambiaste de tienda en otra pestaña',
+        text: 'Esta página todavía muestra ' + (state.user.store_name || 'la tienda anterior') + '. Recárgala para seguir trabajando.',
+        confirmButtonText: 'Recargar',
+        showCancelButton: true,
+        cancelButtonText: 'Ahora no',
+      }).then(function (result) {
+        if (result && result.isConfirmed) window.location.reload();
+      });
+    });
+  }
+
+  async function switchStore(storeId, select) {
+    const current = String(state.user.store_id);
+    // Una página con trabajo sin guardar puede pedir confirmación.
+    const check = new CustomEvent('monster:before-store-switch', { cancelable: true });
+    if (!document.dispatchEvent(check)) {
+      const confirmed = await confirmAction({
+        title: '¿Cambiar de tienda?',
+        text: 'Tienes una venta sin terminar. Si cambias de tienda se pierde.',
+        confirmText: 'Sí, cambiar',
+        cancelText: 'Seguir aquí',
+      });
+      if (!confirmed) {
+        select.value = current;
+        return;
+      }
+    }
+    select.disabled = true;
+    try {
+      await api('/api/auth/switch-store', { method: 'POST', body: { store_id: storeId } });
+    } catch (error) {
+      select.disabled = false;
+      select.value = current;
+      await showError(error);
+      return;
+    }
+    try {
+      window.localStorage.setItem(ACTIVE_STORE_STORAGE, storeId + ':' + Date.now());
+    } catch (e) {
+      /* Sin localStorage las otras pestañas se enteran por el servidor. */
+    }
+    // Se vuelve a abrir la misma página, sin filtros de la tienda anterior.
+    window.location.assign(window.location.pathname);
   }
 
   let shellPromise = null;
@@ -400,7 +486,7 @@
     try {
       let response;
       try {
-        response = await window.fetch(path, { credentials: 'same-origin' });
+        response = await window.fetch(path, { credentials: 'same-origin', headers: storeHeaders() });
       } catch (error) {
         throw new ApiError('No se pudo conectar con el servidor. Revisa tu conexión.', 0);
       }
@@ -974,6 +1060,7 @@
     debounce: debounce,
     setCsrf: setCsrf,
     getCsrf: getCsrf,
+    storeHeaders: storeHeaders,
     isSuper: isSuper,
     isAdmin: isAdmin,
     currentStoreId: currentStoreId,

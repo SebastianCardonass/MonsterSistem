@@ -11,6 +11,8 @@ BEGIN;
 -- ---------------------------------------------------------------------------
 -- Limpieza ordenada (hijas primero)
 -- ---------------------------------------------------------------------------
+DROP TABLE IF EXISTS whatsapp_messages CASCADE;
+DROP TABLE IF EXISTS whatsapp_links CASCADE;
 DROP TABLE IF EXISTS debt_closings CASCADE;
 DROP TABLE IF EXISTS personal_expenses CASCADE;
 DROP TABLE IF EXISTS capital_movements CASCADE;
@@ -43,6 +45,7 @@ DROP TABLE IF EXISTS devices CASCADE;
 DROP TABLE IF EXISTS catalog_products CASCADE;
 DROP TABLE IF EXISTS categories CASCADE;
 DROP TABLE IF EXISTS people CASCADE;
+DROP TABLE IF EXISTS user_stores CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS stores CASCADE;
 
@@ -93,6 +96,16 @@ CREATE TABLE users (
 
 CREATE UNIQUE INDEX users_email_unique ON users (lower(email)) WHERE deleted_at IS NULL;
 CREATE INDEX users_store_idx ON users (store_id, role) WHERE deleted_at IS NULL;
+
+-- Tiendas adicionales de un administrador (la principal es users.store_id)
+CREATE TABLE user_stores (
+    user_id     BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    store_id    BIGINT      NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, store_id)
+);
+
+CREATE INDEX user_stores_store_idx ON user_stores (store_id);
 
 -- Personas (vendedores de usados, compradores, prestatarios)
 CREATE TABLE people (
@@ -284,6 +297,29 @@ CREATE UNIQUE INDEX telegram_links_code_unique ON telegram_links (link_code) WHE
 
 CREATE TABLE telegram_updates (
     update_id   BIGINT PRIMARY KEY,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- WhatsApp: administradores vinculados y mensajes ya procesados.
+CREATE TABLE whatsapp_links (
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id         BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    wa_user_id      VARCHAR(160),
+    phone           VARCHAR(20),
+    link_code       VARCHAR(40),
+    code_expires_at TIMESTAMPTZ,
+    linked_at       TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX whatsapp_links_user_unique ON whatsapp_links (user_id);
+CREATE UNIQUE INDEX whatsapp_links_wa_user_unique ON whatsapp_links (wa_user_id) WHERE wa_user_id IS NOT NULL;
+CREATE UNIQUE INDEX whatsapp_links_code_unique ON whatsapp_links (link_code) WHERE link_code IS NOT NULL;
+
+-- Meta reintenta un mensaje hasta por 7 días, esto evita responder dos veces.
+CREATE TABLE whatsapp_messages (
+    message_id  VARCHAR(255) PRIMARY KEY,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

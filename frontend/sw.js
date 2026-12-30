@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const VERSION = 'monster-20271230b';
+const VERSION = 'monster-20271230c';
 const STATIC_CACHE = VERSION + '-static';
 const OFFLINE_URL = '/offline';
 

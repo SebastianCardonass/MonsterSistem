@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from models import Store, User
+from models import Store, User, UserStore
 from utils.audit import log_audit
 from utils.auth import hash_password
 from utils.errors import ApiError
+from utils.store_access import extra_store_ids, in_store
 from utils.validations import (
     optional_text,
     parse_bool,
@@ -38,7 +39,7 @@ def list_users(
 
     if actor.role == "superadministrador":
         if store_id is not None:
-            stmt = stmt.where(User.store_id == store_id)
+            stmt = stmt.where(in_store(store_id))
         if role:
             stmt = stmt.where(User.role == role)
     elif actor.role == "administrador":
@@ -106,6 +107,25 @@ def _validate_store(db: Session, store_id: Optional[int]) -> Store:
     return store
 
 
+def _save_extra_stores(db: Session, user: User, raw: Any) -> None:
+    """Guarda las tiendas adicionales; solo las tiene un administrador."""
+    wanted: set[int] = set()
+    if user.role == "administrador":
+        if not isinstance(raw, list):
+            raise ApiError("La lista de tiendas no es válida.", 422, {"extra_store_ids": "Lista no válida."})
+        try:
+            wanted = {int(value) for value in raw}
+        except (TypeError, ValueError) as exc:
+            raise ApiError("La lista de tiendas no es válida.", 422, {"extra_store_ids": "Lista no válida."}) from exc
+        wanted.discard(int(user.home_store_id))
+        # Una tienda que ya tenía puede estar inactiva; una nueva, no.
+        for store_id in wanted - set(extra_store_ids(db, user)):
+            _validate_store(db, store_id)
+    db.execute(delete(UserStore).where(UserStore.user_id == user.id))
+    db.add_all(UserStore(user_id=user.id, store_id=store_id) for store_id in sorted(wanted))
+    db.flush()
+
+
 # ---------------------------------------------------------------------------
 # Crear
 # ---------------------------------------------------------------------------
@@ -145,6 +165,8 @@ def create_user(db: Session, actor: User, data: dict[str, Any]) -> User:
     )
     db.add(user)
     db.flush()
+    if actor.role == "superadministrador" and data.get("extra_store_ids"):
+        _save_extra_stores(db, user, data["extra_store_ids"])
 
     log_audit(
         db,
@@ -153,7 +175,7 @@ def create_user(db: Session, actor: User, data: dict[str, Any]) -> User:
         entity_type="user",
         entity_id=user.id,
         store_id=user.store_id,
-        details={"email": email, "role": role},
+        details={"email": email, "role": role, "extra_store_ids": extra_store_ids(db, user)},
     )
     return user
 
@@ -189,8 +211,14 @@ def update_user(db: Session, actor: User, target: User, data: dict[str, Any]) ->
 
         target.role = new_role
         target.store_id = new_store_id
+        if new_role != "administrador":
+            _save_extra_stores(db, target, [])
+        elif "extra_store_ids" in data:
+            _save_extra_stores(db, target, data["extra_store_ids"])
 
     elif actor.role == "administrador":
+        if data.get("extra_store_ids"):
+            raise ApiError("Solo el superadministrador puede asignar varias tiendas.", 403)
         if "role" in data and str(data.get("role")) != "vendedor":
             raise ApiError("Solo puedes gestionar vendedores.", 403)
         if "store_id" in data and data.get("store_id") not in (None, "", str(actor.store_id)):

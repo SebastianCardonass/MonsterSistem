@@ -37,6 +37,7 @@ from models import (
     UserDevice,
     WarrantyClaim,
 )
+from utils.store_access import extra_store_ids
 
 def iso(value: Optional[datetime | date]) -> Optional[str]:
     if value is None:
@@ -67,6 +68,7 @@ def serialize_store(store: Store) -> dict:
 
 def serialize_user(db: Session, user: User) -> dict:
     store = db.get(Store, user.store_id) if user.store_id else None
+    extras = [db.get(Store, store_id) for store_id in extra_store_ids(db, user)]
     return {
         "id": user.id,
         "full_name": user.full_name,
@@ -79,6 +81,11 @@ def serialize_user(db: Session, user: User) -> dict:
         "store_name": store.name if store else None,
         "store_code": store.code if store else None,
         "store_timezone": store.timezone if store else None,
+        "extra_stores": [
+            {"id": extra.id, "name": extra.name}
+            for extra in sorted(extras, key=lambda item: item.name)
+            if extra.deleted_at is None
+        ],
         "last_login_at": iso(user.last_login_at),
         "created_at": iso(user.created_at),
         "updated_at": iso(user.updated_at),

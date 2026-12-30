@@ -1220,9 +1220,15 @@
     }
   }
 
+  // Teléfonos primero: es la categoría con la que abre «Nuevo dispositivo».
   function serializedCategories() {
+    const isPhone = function (category) {
+      return window.DeviceCatalog.kindOfCategory(category.name) === 'phone';
+    };
     return local.categories.filter(function (category) {
       return category.is_active && category.control_type === 'serializado';
+    }).sort(function (a, b) {
+      return isPhone(b) - isPhone(a);
     });
   }
 

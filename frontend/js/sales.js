@@ -10,7 +10,7 @@
     cart: [],
     buyer: null,
     tradeIn: null,
-    tab: 'all',
+    tab: 'device',
     query: '',
     page: 1,
     optionsRequest: 0,
@@ -85,7 +85,9 @@
     if (!container) return;
     const entries = local.devices.concat(local.products);
     if (!entries.length) {
-      container.innerHTML = '<p class="result-empty">Sin coincidencias en esta tienda. Revisa el filtro o escanea otro código.</p>';
+      container.innerHTML = '<p class="result-empty">Sin ' + (local.tab === 'device' ? 'equipos' : 'productos') +
+        ' que coincidan en esta tienda. Revisa el filtro, mira en ' +
+        (local.tab === 'device' ? 'Productos' : 'Equipos') + ' o escanea otro código.</p>';
       return;
     }
     container.innerHTML = entries.map(function (item) {
@@ -878,9 +880,15 @@
     }
   }
 
+  // Teléfonos primero: es la categoría con la que abre el formulario.
   function serializedCategories() {
+    const isPhone = function (category) {
+      return window.DeviceCatalog.kindOfCategory(category.name) === 'phone';
+    };
     return (local.categories || []).filter(function (category) {
       return category.is_active && category.control_type === 'serializado' && category.allows_used;
+    }).sort(function (a, b) {
+      return isPhone(b) - isPhone(a);
     });
   }
 

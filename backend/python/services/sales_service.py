@@ -33,7 +33,12 @@ from models import (
     Store,
     User,
 )
-from services import code_service, device_photo_service, purchase_service
+from services import (
+    code_service,
+    device_photo_service,
+    purchase_service,
+    settings_service,
+)
 from services.device_identity import (
     assert_reactivable,
     category_kind,
@@ -1418,6 +1423,7 @@ def get_receipt_payload(
                 {"width": "Solo se admite 58 u 80."},
             )
         width = width_override
+    regime = settings_service.tax_regime(settings.get("ticket_tax_regime"))
     timezone_name = store.timezone or Config.STORE_TIMEZONE
     tz = ZoneInfo(timezone_name)
     created_at = sale.created_at
@@ -1429,6 +1435,16 @@ def get_receipt_payload(
         "settings": settings,
         "ticket_width_mm": width,
         "warranty_text": settings.get("warranty_text", ""),
+        "ticket_logo": settings.get("ticket_logo", ""),
+        "legal_name": settings.get("ticket_legal_name", ""),
+        "tax_id": settings.get("ticket_tax_id", ""),
+        "tax_regime_label": settings_service.TAX_REGIMES[regime],
+        "document_title": (
+            "Factura de venta" if regime == "responsable" else "Recibo de garantía"
+        ),
+        "warranty_label": settings_service.warranty_label(
+            settings_service.effective_warranty_days(db, store.id)
+        ),
         "currency": settings.get("currency", "COP"),
         "created_local": created_at.astimezone(tz),
     }

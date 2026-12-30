@@ -88,7 +88,7 @@
         <div>
           <span class="eyebrow">Fase 6 · Configuración</span>
           <h1>Configuración</h1>
-          <p>Ancho del comprobante, texto de garantía y tamaño predeterminado de etiquetas.</p>
+          <p>Logo y datos del negocio, ancho del comprobante, texto de garantía y tamaño predeterminado de etiquetas.</p>
         </div>
         <div class="page-actions">
           <label class="store-picker" data-store-picker>
@@ -129,9 +129,38 @@
             </fieldset>
 
             <div class="form-group">
+              <label for="settings-logo">Logo del negocio</label>
+              <input type="file" id="settings-logo" accept="image/png,image/jpeg,image/webp" aria-describedby="settings-logo-hint">
+              <span class="form-hint" id="settings-logo-hint">Se imprime arriba de la factura en blanco y negro. Se ve mejor un logo oscuro sobre fondo blanco.</span>
+              <div class="row">
+                <button class="btn btn-ghost btn-sm" id="btn-remove-logo" type="button" hidden>Quitar logo</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="settings-legal-name">Razón social o propietario</label>
+              <input type="text" id="settings-legal-name" maxlength="120" autocomplete="off">
+            </div>
+
+            <div class="form-group">
+              <label for="settings-tax-id">NIT</label>
+              <input type="text" id="settings-tax-id" maxlength="40" autocomplete="off">
+              <span class="form-hint">El nombre, la dirección y el teléfono salen de Tiendas.</span>
+            </div>
+
+            <div class="form-group">
+              <label for="settings-tax-regime">Calidad frente al IVA</label>
+              <select id="settings-tax-regime">
+                <option value="no_responsable">No responsable de IVA</option>
+                <option value="responsable">Responsable de IVA</option>
+              </select>
+              <span class="form-hint">Sale debajo del NIT. Si no eres responsable, el documento se titula «Recibo de garantía».</span>
+            </div>
+
+            <div class="form-group">
               <label for="settings-warranty-days">Días de garantía</label>
               <input type="number" id="settings-warranty-days" min="1" max="3650" step="1" inputmode="numeric">
-              <span class="form-hint">Vigencia que se valida al abrir un reclamo en Garantías. 365 = 1 año.</span>
+              <span class="form-hint">Sale en el comprobante y se valida al abrir un reclamo en Garantías. 30 = 30 días, 180 = 6 meses, 365 = 1 año.</span>
             </div>
 
             <div class="form-group">
@@ -140,6 +169,9 @@
               <div class="row-between">
                 <span class="form-hint">Se imprime al final del comprobante. Vacío = sin garantía.</span>
                 <span class="form-hint" id="settings-warranty-count">0/1000</span>
+              </div>
+              <div class="row">
+                <button class="btn btn-ghost btn-sm" id="btn-suggested-warranty" type="button">Usar texto para celulares</button>
               </div>
             </div>
 
@@ -200,8 +232,12 @@
         <div class="ticket-preview-wrap">
           <div class="ticket-preview" id="ticket-preview" aria-label="Vista previa del comprobante">
             <div class="ticket-preview-head">
-              <strong>MONSTER CENTRO</strong>
-              <span>Comprobante de venta</span>
+              <img id="ticket-preview-logo" alt="Logo del negocio" style="max-width:56mm;max-height:26mm;margin:0 auto 4px" hidden>
+              <strong id="ticket-preview-store">NOMBRE DE LA TIENDA</strong>
+              <span id="ticket-preview-legal" hidden></span>
+              <span id="ticket-preview-tax" hidden></span>
+              <span id="ticket-preview-regime"></span>
+              <span id="ticket-preview-title">Recibo de garantía</span>
             </div>
             <div class="ticket-preview-row"><span>iPhone 13 128 GB</span><strong>$ 1.850.000</strong></div>
             <div class="ticket-preview-row"><span>Forro transparente</span><strong>$ 25.000</strong></div>
@@ -219,7 +255,7 @@
   <script src="/js/shell.js?v=20261218a" defer></script>
   <script src="/js/alerts.js?v=20261104g" defer></script>
   <script src="/js/pwa.js?v=20261104g" defer></script>
-  <script src="/js/settings.js?v=20261218u" defer></script>
+  <script src="/js/settings.js?v=20261230recibo" defer></script>
 </body>
 </html>
 

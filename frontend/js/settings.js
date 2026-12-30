@@ -73,9 +73,46 @@
     const warranty = (el('settings-warranty').value || '').trim();
     const preview = el('ticket-preview-warranty');
     if (preview) {
-      preview.textContent = warranty || 'Sin texto de garantía.';
+      const days = Math.round(Number(el('settings-warranty-days').value || 0));
+      const term = days > 0 ? 'GARANTÍA: ' + warrantyLabel(days) + '\n' : '';
+      preview.textContent = warranty ? term + warranty : 'Sin texto de garantía.';
       preview.classList.toggle('is-empty', !warranty);
     }
+  }
+
+  // Igual que settings_service.warranty_label.
+  function warrantyLabel(days) {
+    if (days % 365 === 0) return days / 365 + (days === 365 ? ' AÑO' : ' AÑOS');
+    if (days > 30 && days % 30 === 0) return days / 30 + ' MESES';
+    return days + (days === 1 ? ' DÍA' : ' DÍAS');
+  }
+
+  function setPreviewLine(id, value) {
+    setText(id, value);
+    const node = el(id);
+    if (node) node.hidden = !value;
+  }
+
+  function updateBusinessPreview() {
+    const taxId = (el('settings-tax-id').value || '').trim();
+    setPreviewLine('ticket-preview-legal', (el('settings-legal-name').value || '').trim());
+    setPreviewLine('ticket-preview-tax', taxId ? 'NIT. ' + taxId : '');
+    const responsible = el('settings-tax-regime').value === 'responsable';
+    setText('ticket-preview-regime', responsible ? 'RESPONSABLE DE IVA' : 'NO RESPONSABLE DE IVA');
+    setText('ticket-preview-title', responsible ? 'Factura de venta' : 'Recibo de garantía');
+  }
+
+  function renderLogo(settings) {
+    const logo = settings.ticket_logo || '';
+    const image = el('ticket-preview-logo');
+    if (image) {
+      if (logo) image.src = logo;
+      else image.removeAttribute('src');
+      image.hidden = !logo;
+    }
+    // El logo global se quita desde el alcance global, no desde cada tienda.
+    const remove = el('btn-remove-logo');
+    if (remove) remove.hidden = !logo || settings.ticket_logo_inherited;
   }
 
   function render(settings) {
@@ -93,6 +130,13 @@
     if (warrantyDays) {
       warrantyDays.value = String(settings.warranty_days || (settings.defaults || {}).warranty_days || 365);
     }
+
+    el('settings-legal-name').value = settings.ticket_legal_name || '';
+    el('settings-tax-id').value = settings.ticket_tax_id || '';
+    el('settings-tax-regime').value = settings.ticket_tax_regime;
+    setText('ticket-preview-store', settings.is_global ? 'NOMBRE DE LA TIENDA' : settings.scope_store_name);
+    updateBusinessPreview();
+    renderLogo(settings);
 
     const scope = el('settings-scope');
     if (scope) {
@@ -137,7 +181,7 @@
 
   function setSaving(saving) {
     local.saving = saving;
-    ['btn-save-print', 'btn-save-label', 'btn-settings-refresh'].forEach(function (id) {
+    ['btn-save-print', 'btn-save-label', 'btn-settings-refresh', 'settings-logo', 'btn-remove-logo'].forEach(function (id) {
       const button = el(id);
       if (button) button.disabled = saving;
     });
@@ -167,6 +211,9 @@
           ticket_width_mm: selectedWidth(),
           warranty_text: (el('settings-warranty').value || '').trim(),
           warranty_days: Math.round(Number(el('settings-warranty-days').value || 0)),
+          ticket_legal_name: (el('settings-legal-name').value || '').trim(),
+          ticket_tax_id: (el('settings-tax-id').value || '').trim(),
+          ticket_tax_regime: el('settings-tax-regime').value,
         },
       });
       render(settings);
@@ -178,6 +225,79 @@
     } finally {
       setSaving(false);
     }
+  }
+
+  // -----------------------------------------------------------------------
+  // Logo
+  // -----------------------------------------------------------------------
+  // Reduce el logo al ancho útil de la impresora (576 puntos en 80 mm) sobre
+  // fondo blanco, porque la térmica no imprime transparencias.
+  async function logoDataUrl(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const scale = Math.min(1, 576 / image.naturalWidth, 300 / image.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const png = canvas.toDataURL('image/png');
+      return png.length <= 400000 ? png : canvas.toDataURL('image/jpeg', 0.9);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // Guarda solo el logo, sin perder lo que haya escrito en el formulario.
+  async function saveLogo(logo) {
+    setSaving(true);
+    setStatus('Guardando logo…');
+    try {
+      const settings = await App.api('/api/settings/print' + scopeQuery(), {
+        method: 'PUT',
+        body: { ticket_logo: logo },
+      });
+      local.settings = settings;
+      renderLogo(settings);
+      setStatus(logo ? 'Logo guardado.' : 'Logo eliminado.', 'ok');
+      App.toast(logo ? 'Logo actualizado.' : 'Logo eliminado.', 'success');
+    } catch (error) {
+      setStatus('No se pudo guardar el logo.', 'error');
+      await App.showError(error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function uploadLogo(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file || local.saving) return;
+    let logo;
+    try {
+      logo = await logoDataUrl(file);
+    } catch (error) {
+      setStatus('No se pudo leer la imagen. Usa PNG, JPG o WebP.', 'error');
+      return;
+    }
+    await saveLogo(logo);
+  }
+
+  function useSuggestedWarranty() {
+    const field = el('settings-warranty');
+    const text = ((local.settings || {}).defaults || {}).warranty_text;
+    if (!field || !text) return;
+    field.value = text;
+    updateWarrantyCount();
+    updatePreview();
+    setStatus('Texto cargado. Pulsa «Guardar impresión» para aplicarlo.');
   }
 
   async function saveLabel() {
@@ -354,6 +474,22 @@
         updatePreview();
       }, 120));
     }
+
+    const logo = el('settings-logo');
+    if (logo) logo.addEventListener('change', uploadLogo);
+    const removeLogo = el('btn-remove-logo');
+    if (removeLogo) {
+      removeLogo.addEventListener('click', function () {
+        if (!local.saving) saveLogo(null);
+      });
+    }
+    const suggested = el('btn-suggested-warranty');
+    if (suggested) suggested.addEventListener('click', useSuggestedWarranty);
+    el('settings-warranty-days').addEventListener('input', updatePreview);
+    ['settings-legal-name', 'settings-tax-id', 'settings-tax-regime'].forEach(function (id) {
+      const field = el(id);
+      if (field) field.addEventListener('input', updateBusinessPreview);
+    });
 
     const labelSelect = el('settings-label-size');
     if (labelSelect) labelSelect.addEventListener('change', updateLabelHint);

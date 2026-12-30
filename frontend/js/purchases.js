@@ -23,10 +23,16 @@
     return App.currentStoreId();
   }
 
+  // Teléfonos primero: es la categoría con la que abre el formulario.
   function serializedCategories() {
+    const isPhone = function (category) {
+      return window.DeviceCatalog.kindOfCategory(category.name) === 'phone';
+    };
     return local.categories.filter(function (category) {
       return category.is_active && category.control_type === 'serializado' &&
         category.allows_used;
+    }).sort(function (a, b) {
+      return isPhone(b) - isPhone(a);
     });
   }
 

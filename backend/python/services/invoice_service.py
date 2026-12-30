@@ -1,4 +1,4 @@
-"""Factura de venta en PDF (A4) a partir del comprobante de una venta."""
+"""Factura o comprobante de venta en PDF (A4) a partir del comprobante de una venta."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             textColor=MUTED,
         ),
         "doc-title": ParagraphStyle(
-            "doc-title", fontName="Helvetica-Bold", fontSize=27, leading=30,
+            "doc-title", fontName="Helvetica-Bold", fontSize=21, leading=24,
             textColor=INK, alignment=TA_RIGHT,
         ),
         "doc-sub": ParagraphStyle(
@@ -152,7 +152,7 @@ def _styles() -> dict[str, ParagraphStyle]:
 def _meta_block(sale: dict, customer_number: str, styles: dict) -> Table:
     rows = [
         ("FECHA", sale.get("created_local_label") or "—"),
-        ("N° DE FACTURA", sale.get("receipt_number") or "—"),
+        ("N° DE DOCUMENTO", sale.get("receipt_number") or "—"),
     ]
     if sale.get("talonario_number"):
         rows.append(("N° DE TALONARIO", sale["talonario_number"]))
@@ -188,7 +188,7 @@ def _meta_block(sale: dict, customer_number: str, styles: dict) -> Table:
     return table
 
 
-def _header(sale: dict, store: dict, styles: dict) -> Table:
+def _header(sale: dict, store: dict, payload: dict, styles: dict) -> Table:
     person = sale.get("person")
     customer_number = "—"
     if person:
@@ -214,13 +214,18 @@ def _header(sale: dict, store: dict, styles: dict) -> Table:
         contact.append(str(store["email"]))
     if contact:
         company_lines.append(Paragraph(_text(" · ".join(contact)), styles["small-muted"]))
+    if payload.get("tax_id"):
+        company_lines.append(
+            Paragraph("NIT: " + _text(payload["tax_id"]), styles["small-muted"])
+        )
     company_lines.append(
-        Paragraph("NIT / Código: " + _text(store.get("code") or "—"), styles["small-muted"])
+        Paragraph(_text(payload.get("tax_regime_label") or ""), styles["small-muted"])
     )
 
+    title = payload.get("document_title") or "Recibo de garantía"
     right = [
-        Paragraph("FACTURA", styles["doc-title"]),
-        Paragraph("DOCUMENTO DE VENTA", styles["doc-sub"]),
+        Paragraph(title.split(" ")[0].upper(), styles["doc-title"]),
+        Paragraph(_text(title.partition(" ")[2].upper()), styles["doc-sub"]),
         Spacer(1, 5),
         _meta_block(sale, customer_number, styles),
     ]
@@ -247,7 +252,7 @@ def _header(sale: dict, store: dict, styles: dict) -> Table:
 def _customer_block(sale: dict, styles: dict) -> list:
     person = sale.get("person")
     band = Table(
-        [[Paragraph("FACTURAR A", styles["band-dark"])]],
+        [[Paragraph("CLIENTE", styles["band-dark"])]],
         colWidths=[CONTENT_WIDTH],
     )
     band.setStyle(
@@ -548,7 +553,7 @@ def _status_banner(sale: dict, styles: dict) -> Optional[Table]:
     return table
 
 
-def _page_decorator(store_name: str, receipt: str, cancelled: bool):
+def _page_decorator(store_name: str, label: str, cancelled: bool):
     def decorate(canvas, doc):
         canvas.saveState()
         if cancelled:
@@ -565,7 +570,7 @@ def _page_decorator(store_name: str, receipt: str, cancelled: bool):
         canvas.line(MARGIN_X, 14 * mm, PAGE_WIDTH - MARGIN_X, 14 * mm)
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(MUTED)
-        canvas.drawString(MARGIN_X, 9 * mm, f"{store_name} · Factura {receipt}")
+        canvas.drawString(MARGIN_X, 9 * mm, f"{store_name} · {label}")
         canvas.drawRightString(PAGE_WIDTH - MARGIN_X, 9 * mm, f"Página {doc.page}")
         canvas.restoreState()
 
@@ -581,7 +586,11 @@ def build_sale_invoice(payload: dict) -> bytes:
         sale["created_local_label"] = created_local.strftime("%d/%m/%Y %H:%M")
     styles = _styles()
     receipt = sale.get("receipt_number") or str(sale.get("id") or "")
+    label = f"{payload.get('document_title') or 'Recibo de garantía'} {receipt}"
     cancelled = sale.get("status") == "anulada"
+    warranty = payload.get("warranty_text") or ""
+    if warranty and payload.get("warranty_label"):
+        warranty = f"GARANTÍA: {payload['warranty_label']}. {warranty}"
 
     buffer = BytesIO()
     doc = BaseDocTemplate(
@@ -591,9 +600,9 @@ def build_sale_invoice(payload: dict) -> bytes:
         rightMargin=MARGIN_X,
         topMargin=MARGIN_TOP,
         bottomMargin=MARGIN_BOTTOM,
-        title=f"Factura {receipt}",
+        title=label,
         author=store.get("name") or "MONSTER",
-        subject="Factura de venta",
+        subject=payload.get("document_title") or "Recibo de garantía",
     )
     frame = Frame(
         doc.leftMargin,
@@ -612,13 +621,13 @@ def build_sale_invoice(payload: dict) -> bytes:
                 id="invoice",
                 frames=[frame],
                 onPage=_page_decorator(
-                    store.get("name") or "MONSTER", receipt, cancelled
+                    store.get("name") or "MONSTER", label, cancelled
                 ),
             )
         ]
     )
 
-    story: list = [_header(sale, store, styles), Spacer(1, 8)]
+    story: list = [_header(sale, store, payload, styles), Spacer(1, 8)]
     story.append(HRFlowable(width="100%", thickness=1.1, color=INK, spaceAfter=10))
     banner = _status_banner(sale, styles)
     if banner is not None:
@@ -629,7 +638,7 @@ def build_sale_invoice(payload: dict) -> bytes:
     story.append(_items_table(sale, styles))
     story.append(Spacer(1, 12))
 
-    left = _comments_box(sale, payload.get("warranty_text") or "", styles)
+    left = _comments_box(sale, warranty, styles)
     right = [
         _totals_block(sale, styles),
         Spacer(1, 8),
@@ -675,4 +684,4 @@ def build_sale_invoice(payload: dict) -> bytes:
 def invoice_filename(sale: dict) -> str:
     base = str(sale.get("receipt_number") or sale.get("id") or "factura")
     safe = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("-") or "factura"
-    return f"Factura-{safe}.pdf"
+    return f"Venta-{safe}.pdf"

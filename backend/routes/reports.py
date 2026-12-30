@@ -19,6 +19,12 @@ def _require_reports(actor) -> None:
     require_permission(actor, "reports")
 
 
+def _affects_plante():
+    return {"true": True, "1": True, "false": False, "0": False}.get(
+        query_text("affects_plante") or ""
+    )
+
+
 def _report_kwargs():
     return {
         "store_id": query_int("store_id"),
@@ -93,13 +99,6 @@ def personal_expenses_report():
     if not (has_permission(actor, "reports") or getattr(actor, "can_personal_expenses", False)):
         raise ApiError("No tienes permisos para consultar gastos personales.", 403)
     db = get_db()
-    affects_val = query_text("affects_plante")
-    affects_bool = None
-    if affects_val in ("true", "1"):
-        affects_bool = True
-    elif affects_val in ("false", "0"):
-        affects_bool = False
-
     return ok(
         report_service.personal_expenses_report(
             db,
@@ -108,7 +107,7 @@ def personal_expenses_report():
             date_from=query_text("date_from"),
             date_to=query_text("date_to"),
             user_id=query_int("user_id"),
-            affects_plante=affects_bool,
+            affects_plante=_affects_plante(),
         )
     )
 
@@ -133,6 +132,7 @@ def export_report():
         date_from=query_text("date_from"),
         date_to=query_text("date_to"),
         group_by=(query_text("group_by") or "day"),
+        affects_plante=_affects_plante(),
     )
     response = make_response(content)
     response.headers["Content-Type"] = mimetype

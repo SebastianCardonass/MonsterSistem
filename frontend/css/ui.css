@@ -3537,3 +3537,226 @@ html.nav-anim .sidebar {
     flex-wrap: nowrap;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Reportes: primero el cierre del día, después un reporte a la vez.
+   -------------------------------------------------------------------------- */
+.closing-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.closing-head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.closing-head .form-group,
+.report-toolbar .form-group,
+.report-table-options .form-group {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.closing-head .form-group label,
+.report-toolbar .form-group label,
+.report-table-options .form-group label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.closing-head input,
+.report-toolbar input {
+  width: 150px;
+}
+
+.report-table-options select {
+  width: auto;
+  min-width: 150px;
+}
+
+.closing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 2.4fr) auto;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.closing-store {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.closing-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.closing-figures dt {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.closing-figures dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.closing-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.report-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.report-tabs .tabs {
+  display: inline-flex;
+  flex-wrap: nowrap;
+}
+
+.report-tabs .tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 28px 0 16px;
+}
+
+.report-period {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.report-presets {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 2px;
+  overflow-x: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  scrollbar-width: none;
+}
+
+.report-presets button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.report-presets button:hover {
+  color: var(--ink);
+}
+
+.report-presets button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.report-presets button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.report-exports {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.report-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.report-details > .card {
+  margin: 0;
+}
+
+.report-figures {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.report-table-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
+
+@media (max-width: 760px) {
+  .closing-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .closing-figures dd {
+    font-size: 15px;
+  }
+
+  .report-period,
+  .report-exports {
+    width: 100%;
+  }
+
+  .report-exports {
+    order: 1;
+  }
+
+  .report-toolbar .form-group {
+    flex: 1 1 130px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .report-toolbar input {
+    width: 100%;
+  }
+
+  .report-exports .btn {
+    flex: 1;
+  }
+}

@@ -115,6 +115,7 @@
           <button class="btn btn-ghost" id="btn-cash-expense" type="button" hidden>Registrar egreso</button>
           <button class="btn btn-dark" id="btn-cash-close" type="button" hidden>Cerrar caja</button>
           <button class="btn btn-ghost" id="btn-cash-reopen" type="button" hidden>Reabrir caja</button>
+          <button class="btn btn-primary" id="btn-cash-download" type="button" hidden>Descargar cierre del día</button>
         </div>
       </section>
 
@@ -251,10 +252,11 @@
                 <th class="text-right">Diferencia</th>
                 <th>Estado</th>
                 <th>Notas</th>
+                <th><span class="sr-only">Descargar</span></th>
               </tr>
             </thead>
             <tbody id="closings-tbody">
-              <tr><td colspan="8" class="empty-state">Cargando cierres…</td></tr>
+              <tr><td colspan="9" class="empty-state">Cargando cierres…</td></tr>
             </tbody>
           </table>
         </div>
@@ -264,10 +266,10 @@
 
   <script src="/js/SweetAlert.js" defer></script>
   <script src="/js/camera-scanner.js?v=20261105e" defer></script>
-  <script src="/js/app.js?v=20261218nav" defer></script>
+  <script src="/js/app.js?v=20261230c" defer></script>
   <script src="/js/shell.js?v=20261218a" defer></script>
   <script src="/js/alerts.js?v=20261104g" defer></script>
-  <script src="/js/cash.js?v=20261104g" defer></script>
+  <script src="/js/cash.js?v=20261230c" defer></script>
   <script src="/js/pwa.js?v=20261104g" defer></script>
 </body>
 </html>

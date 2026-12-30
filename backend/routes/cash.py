@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from flask import Blueprint
+from flask import Blueprint, make_response
 
 from database import get_db
-from services import cash_service
+from services import cash_service, closing_report_service
 from utils.auth import get_current_user, login_required
 from utils.permissions import require_any_permission, require_permission
 from utils.query import query_int, query_text
@@ -94,6 +94,34 @@ def list_closings():
             limit=max(1, min(limit, 500)),
         )
     )
+
+
+@cash_bp.get("/daily-closings")
+@login_required
+def daily_closings():
+    """Estado del cierre de una fecha en cada tienda visible (solo lectura)."""
+    actor = get_current_user()
+    require_any_permission(actor, "cash", "reports")
+    return ok(
+        closing_report_service.daily_closings(
+            get_db(), actor, query_int("store_id"), query_text("business_date")
+        )
+    )
+
+
+@cash_bp.get("/closing.pdf")
+@login_required
+def closing_pdf():
+    actor = get_current_user()
+    require_any_permission(actor, "cash", "reports")
+    content, filename = closing_report_service.build_closing_pdf(
+        get_db(), actor, query_int("store_id"), query_text("business_date")
+    )
+    response = make_response(content)
+    response.headers["Content-Type"] = "application/pdf"
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @cash_bp.post("/open")

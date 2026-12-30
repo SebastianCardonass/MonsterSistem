@@ -1,9 +1,28 @@
-/* Reportes: filtros, resumen, tabla y exportación CSV/Excel. */
+/* Reportes: cierre del día, resumen por tipo, tabla y exportación CSV/Excel. */
 (function (window, document) {
   'use strict';
 
   const App = window.App;
-  const local = { payload: null, loading: false };
+  const REPORTS = ['sales', 'cash', 'personal', 'inventory', 'purchases', 'maintenance', 'loans'];
+
+  // Las cuatro cifras que responden la pregunta de cada reporte. El resto va en "Más cifras".
+  const MAIN_FIGURES = {
+    sales: ['total', 'profit', 'sales_count', 'average_ticket'],
+    cash: ['sales_total', 'expected_total', 'counted_total', 'difference_total'],
+    inventory: ['devices_in_stock', 'products_units', 'inventory_cost', 'inventory_value'],
+    purchases: ['total', 'purchases_count', 'used_count', 'merchandise_count'],
+    maintenance: ['orders', 'active', 'overdue', 'cost'],
+    loans: ['loans', 'active', 'pending_total', 'paid_total'],
+  };
+  const PAYMENT_FIGURES = ['cash', 'transfer', 'card'];
+  // Columnas de la tabla por día que solo ocupan espacio cuando todo está en cero.
+  const OPTIONAL_COLUMNS = ['discount', 'gift_total', 'debt_pending_total', 'mixed', 'cancelled_count', 'cancelled_total'];
+
+  let report = 'sales';
+  // Cada carga lleva un número: una respuesta vieja no pisa a la más reciente.
+  let reportRequest = 0;
+  let closingRequest = 0;
+  let closingToday = null;
 
   function el(id) {
     return document.getElementById(id);
@@ -22,32 +41,17 @@
     return new Intl.NumberFormat('es-CO').format(Number(value || 0));
   }
 
-  function dateValue(date) {
-    try {
-      return new Intl.DateTimeFormat('en-CA', {
-        timeZone: App.state.config.timezone || 'America/Bogota',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(date);
-    } catch (error) {
-      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
-    }
+  function plural(count, one, many) {
+    return number(count) + ' ' + (Number(count) === 1 ? one : many);
   }
 
-  function monthRange() {
-    const now = new Date();
-    const first = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from: dateValue(first), to: dateValue(now) };
-  }
-
-  function reportType() {
-    return el('report-type') ? el('report-type').value : 'sales';
+  function isMoneyFormat(format) {
+    return format === 'money' || format === 'currency';
   }
 
   function formatValue(value, format) {
     if (value === null || value === undefined || value === '') return '—';
-    if (format === 'money') return money(value);
+    if (isMoneyFormat(format)) return money(value);
     if (format === 'number') return number(value);
     if (format === 'boolean') return value ? 'Sí' : 'No';
     if (format === 'date') {
@@ -58,222 +62,302 @@
     return String(value);
   }
 
-  function renderSummary(summary) {
-    const container = el('report-summary');
-    if (!container) return;
-    if (!summary || !summary.length) {
-      container.innerHTML = '<article class="stat-card"><span class="stat-label">Sin datos</span><strong class="stat-value">—</strong><span class="stat-hint">Ajusta los filtros.</span></article>';
-      return;
+  // ---------------------------------------------------------------------------
+  // Fechas (siempre AAAA-MM-DD en la hora de la tienda)
+  // ---------------------------------------------------------------------------
+  function todayValue() {
+    const options = { year: 'numeric', month: '2-digit', day: '2-digit' };
+    try {
+      return new Intl.DateTimeFormat('en-CA', Object.assign({
+        timeZone: App.state.config.timezone || 'America/Bogota',
+      }, options)).format(new Date());
+    } catch (error) {
+      return new Intl.DateTimeFormat('en-CA', options).format(new Date());
     }
-    container.innerHTML = summary.map(function (item) {
-      const value = formatValue(item.value, item.format);
-      const cls = item.format === 'money' && Number(item.value) < 0 ? ' text-danger' : '';
-      return [
-        '<article class="stat-card">',
-        '  <span class="stat-label">' + App.escapeHtml(item.label) + '</span>',
-        '  <strong class="stat-value' + cls + '">' + App.escapeHtml(value) + '</strong>',
-        '</article>',
-      ].join('');
+  }
+
+  function addDays(value, days) {
+    const date = new Date(value + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+
+  function presetRange(name) {
+    const today = todayValue();
+    const monthStart = today.slice(0, 8) + '01';
+    if (name === 'today') return { from: today, to: today };
+    if (name === 'yesterday') return { from: addDays(today, -1), to: addDays(today, -1) };
+    if (name === 'week') return { from: addDays(today, -6), to: today };
+    if (name === 'last-month') {
+      const end = addDays(monthStart, -1);
+      return { from: end.slice(0, 8) + '01', to: end };
+    }
+    return { from: monthStart, to: today };
+  }
+
+  function syncPresets() {
+    const from = el('report-from').value;
+    const to = el('report-to').value;
+    let found = false;
+    document.querySelectorAll('[data-preset]').forEach(function (button) {
+      const range = presetRange(button.getAttribute('data-preset'));
+      const match = !found && range.from === from && range.to === to;
+      if (match) found = true;
+      button.setAttribute('aria-pressed', match ? 'true' : 'false');
+    });
+  }
+
+  function setRange(range) {
+    el('report-from').value = range.from;
+    el('report-to').value = range.to;
+    syncPresets();
+  }
+
+  function validDate(value) {
+    // Mientras se escribe el año, el campo pasa por fechas como 0002-01-01.
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '2000-01-01';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cierre del día
+  // ---------------------------------------------------------------------------
+  function closingFigure(label, value, cls) {
+    return '<div><dt>' + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : '') + '>' + App.escapeHtml(value) + '</dd></div>';
+  }
+
+  function renderClosing(data) {
+    closingToday = data.today;
+    const input = el('closing-date');
+    input.max = data.today;
+    input.value = data.business_date;
+    const closed = data.stores.filter(function (row) { return row.status === 'cerrada'; }).length;
+    let hint = 'Cuando cierres la caja, aquí sale el botón para descargarlo.';
+    if (!data.stores.length) hint = 'No hay tiendas activas.';
+    else if (closed === data.stores.length) hint = data.stores.length > 1 ? 'Todas las cajas están cerradas.' : 'La caja está cerrada y el documento está listo.';
+    else if (!data.is_today) hint = 'En esta fecha ' + (data.stores.length > 1 ? 'hay cajas sin cerrar.' : 'no se cerró la caja.');
+    setText('closing-hint', hint);
+
+    const labels = {
+      cerrada: ['Cerrada', 'badge-active'],
+      reabierta: ['Reabierta', 'badge-warning'],
+      abierta: ['Abierta', 'badge-warning'],
+      sin_apertura: ['Sin abrir', 'badge-inactive'],
+    };
+    const messages = {
+      reabierta: 'La caja se reabrió. Ciérrala otra vez para descargar el cierre.',
+      abierta: 'La caja todavía no se ha cerrado.',
+      sin_apertura: 'La caja no se abrió en esta fecha.',
+    };
+    el('closing-rows').innerHTML = data.stores.map(function (row) {
+      const label = labels[row.status];
+      const isClosed = row.status === 'cerrada';
+      const difference = Number(row.difference || 0);
+      const body = isClosed
+        ? '<dl class="closing-figures">' +
+            closingFigure('Vendido', money(row.sales_total)) +
+            closingFigure('Efectivo contado', money(row.counted_cash)) +
+            closingFigure(
+              difference < 0 ? 'Faltante' : difference > 0 ? 'Sobrante' : 'Diferencia',
+              difference === 0 ? 'Cuadró' : money(Math.abs(difference)),
+              difference < 0 ? 'text-danger' : ''
+            ) +
+          '</dl>'
+        : '<p class="closing-message">' + messages[row.status] + '</p>';
+      const action = isClosed
+        ? '<button class="btn btn-primary" type="button" data-closing-download="' + row.store_id + '">Descargar cierre</button>'
+        : '<a class="btn btn-ghost" href="/caja?date=' + encodeURIComponent(data.business_date) + '" data-closing-store="' + row.store_id + '">Ir a Caja</a>';
+      return '<div class="closing-row">' +
+        '<div class="closing-store"><strong>' + App.escapeHtml(row.store_name) + '</strong>' +
+        '<span class="badge ' + label[1] + '">' + label[0] + '</span></div>' +
+        body + action + '</div>';
     }).join('');
   }
 
-  function renderBreakdown(items) {
-    const card = el('report-breakdown-card');
-    const container = el('report-breakdown');
-    if (!card || !container) return;
-    if (!items || !items.length) {
-      card.hidden = true;
-      container.innerHTML = '';
+  async function loadClosing() {
+    const request = ++closingRequest;
+    const params = [];
+    if (App.currentStoreId()) params.push('store_id=' + encodeURIComponent(App.currentStoreId()));
+    const date = el('closing-date').value;
+    if (validDate(date)) params.push('business_date=' + encodeURIComponent(date));
+    try {
+      const data = await App.api('/api/cash/daily-closings' + (params.length ? '?' + params.join('&') : ''));
+      if (request === closingRequest) renderClosing(data);
+    } catch (error) {
+      if (request !== closingRequest) return;
+      setText('closing-hint', 'No se pudo consultar la caja. ' + (error.message || ''));
+      el('closing-rows').innerHTML = '';
+    }
+  }
+
+  function onClosingClick(event) {
+    const button = event.target.closest('[data-closing-download]');
+    if (button) {
+      const date = el('closing-date').value;
+      App.download(
+        '/api/cash/closing.pdf?store_id=' + encodeURIComponent(button.getAttribute('data-closing-download')) +
+          '&business_date=' + encodeURIComponent(date),
+        'Cierre-' + date + '.pdf'
+      );
       return;
     }
-    card.hidden = false;
-    const isMoney = reportType() === 'sales';
-    const max = Math.max.apply(null, items.map(function (item) {
-      return Number(item.value || 0);
-    }));
-    container.innerHTML = items.map(function (item) {
+    // Caja abre en la tienda activa: se deja lista la de esta fila.
+    const link = event.target.closest('[data-closing-store]');
+    if (link && App.isSuper()) App.setStoreId(link.getAttribute('data-closing-store'));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Resumen y tabla
+  // ---------------------------------------------------------------------------
+  function renderSummary(summary, hasData) {
+    const byKey = {};
+    summary.forEach(function (item) { byKey[item.key] = item; });
+    const main = MAIN_FIGURES[report];
+
+    el('report-summary').innerHTML = main.map(function (key) {
+      const item = byKey[key];
+      if (!item) return '';
+      const cls = isMoneyFormat(item.format) && Number(item.value) < 0 ? ' text-danger' : '';
+      return '<article class="stat-card">' +
+        '<span class="stat-label">' + App.escapeHtml(item.label) + '</span>' +
+        '<strong class="stat-value' + cls + '">' + App.escapeHtml(formatValue(item.value, item.format)) + '</strong>' +
+        '</article>';
+    }).join('');
+
+    const rest = summary.filter(function (item) {
+      return main.indexOf(item.key) === -1 && !(report === 'sales' && PAYMENT_FIGURES.indexOf(item.key) !== -1);
+    });
+    el('report-figures').innerHTML = rest.map(function (item) {
+      const label = item.key === 'mixed' ? 'Ventas con pago mixto (ya repartidas)' : item.label;
+      return '<dt>' + App.escapeHtml(label) + '</dt><dd>' + App.escapeHtml(formatValue(item.value, item.format)) + '</dd>';
+    }).join('');
+    el('report-figures-card').hidden = !hasData || !rest.length;
+    return byKey;
+  }
+
+  function renderBreakdown(items, hasData) {
+    const visible = hasData && items.length > 0;
+    el('report-breakdown-card').hidden = !visible;
+    if (!visible) return;
+    const isMoney = report === 'sales';
+    setText('report-breakdown-title', isMoney ? 'Cómo pagaron' : 'Distribución');
+    const max = Math.max.apply(null, items.map(function (item) { return Number(item.value || 0); }));
+    el('report-breakdown').innerHTML = items.map(function (item) {
       const value = Number(item.value || 0);
-      const width = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 2;
-      const label = isMoney ? money(value) : number(value);
-      return [
-        '<div class="bar-list-row">',
-        '  <div class="bar-list-head">',
-        '    <span class="bar-list-label">' + App.escapeHtml(item.label || item.method) + '</span>',
-        '    <span class="bar-list-value">' + App.escapeHtml(label) + (item.count != null && item.count !== item.value ? ' · ' + number(item.count) : '') + '</span>',
-        '  </div>',
-        '  <div class="bar-list-track"><div class="bar-list-fill" style="width:' + width + '%"></div></div>',
-        '</div>',
-      ].join('');
+      const width = max > 0 && value > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
+      return '<div class="bar-list-row"><div class="bar-list-head">' +
+        '<span class="bar-list-label">' + App.escapeHtml(item.label || item.method) + '</span>' +
+        '<span class="bar-list-value">' + App.escapeHtml(isMoney ? money(value) : number(value)) + '</span>' +
+        '</div><div class="bar-list-track"><div class="bar-list-fill" style="width:' + width + '%"></div></div></div>';
     }).join('');
   }
 
   function renderTable(payload) {
-    const thead = el('report-thead');
-    const tbody = el('report-tbody');
-    if (!thead || !tbody) return;
-    const columns = payload.columns || [];
-    thead.innerHTML = '<tr>' + columns.map(function (column) {
-      const right = column.format === 'money' || column.format === 'number' ? ' class="text-right"' : '';
-      return '<th' + right + '>' + App.escapeHtml(column.label) + '</th>';
+    const rows = payload.rows || [];
+    const columns = (payload.columns || []).filter(function (column) {
+      if (report !== 'sales' || !rows.length || OPTIONAL_COLUMNS.indexOf(column.key) === -1) return true;
+      return rows.some(function (row) { return Number(row[column.key] || 0) !== 0; });
+    });
+    function align(column) {
+      return isMoneyFormat(column.format) || column.format === 'number' ? ' class="text-right"' : '';
+    }
+    el('report-thead').innerHTML = '<tr>' + columns.map(function (column) {
+      return '<th' + align(column) + '>' + App.escapeHtml(column.label) + '</th>';
     }).join('') + '</tr>';
-
-    if (!payload.rows || !payload.rows.length) {
-      tbody.innerHTML = '<tr><td colspan="' + Math.max(1, columns.length) + '" class="empty-state"><strong>Sin datos</strong>No hay registros para el periodo y filtros seleccionados.</td></tr>';
+    if (!rows.length) {
+      el('report-tbody').innerHTML = '<tr><td colspan="' + Math.max(1, columns.length) + '" class="empty-state"><strong>Sin datos</strong>No hay registros en este periodo. Prueba con otras fechas.</td></tr>';
       return;
     }
-
-    tbody.innerHTML = payload.rows.map(function (row) {
+    el('report-tbody').innerHTML = rows.map(function (row) {
       return '<tr>' + columns.map(function (column) {
-        const value = formatValue(row[column.key], column.format);
-        const right = column.format === 'money' || column.format === 'number' ? ' class="text-right"' : '';
-        return '<td' + right + '>' + App.escapeHtml(value) + '</td>';
+        return '<td' + align(column) + '>' + App.escapeHtml(formatValue(row[column.key], column.format)) + '</td>';
       }).join('') + '</tr>';
     }).join('');
   }
 
+  function rangeLabel(payload) {
+    if (payload.date_from === payload.date_to) return formatValue(payload.date_from, 'date');
+    return formatValue(payload.date_from, 'date') + ' a ' + formatValue(payload.date_to, 'date');
+  }
+
   function render(payload) {
-    local.payload = payload;
+    const rows = payload.rows || [];
     setText('report-title', payload.title || 'Reporte');
-    setText('report-subtitle', (payload.scope_label || '') + ' · ' + formatValue(payload.date_from, 'date') + ' a ' + formatValue(payload.date_to, 'date'));
-    setText('report-scope', payload.scope_label || '—');
-    setText('report-rows', number((payload.rows || []).length) + ' filas');
-    renderSummary(payload.summary);
-    renderBreakdown(payload.breakdown);
+    setText('report-subtitle', (payload.scope_label || '') + ' · ' + (report === 'inventory' ? 'Existencias de ahora' : rangeLabel(payload)));
+    setText('report-rows', plural(rows.length, 'fila', 'filas'));
+    const byKey = renderSummary(payload.summary || [], rows.length > 0);
+    renderBreakdown(
+      report === 'sales'
+        ? PAYMENT_FIGURES.map(function (key) { return byKey[key]; }).filter(Boolean)
+        : payload.breakdown || [],
+      rows.length > 0
+    );
+    el('report-details').hidden = el('report-breakdown-card').hidden && el('report-figures-card').hidden;
     renderTable(payload);
   }
 
+  // ---------------------------------------------------------------------------
+  // Carga y exportación
+  // ---------------------------------------------------------------------------
   function filters() {
     const params = [];
     if (App.currentStoreId()) params.push('store_id=' + encodeURIComponent(App.currentStoreId()));
-    const from = el('report-from') ? el('report-from').value : '';
-    const to = el('report-to') ? el('report-to').value : '';
-    if (from) params.push('date_from=' + encodeURIComponent(from));
-    if (to) params.push('date_to=' + encodeURIComponent(to));
-    if (reportType() === 'sales' && el('report-group')) {
-      params.push('group_by=' + encodeURIComponent(el('report-group').value || 'day'));
+    if (report !== 'inventory') {
+      params.push('date_from=' + encodeURIComponent(el('report-from').value));
+      params.push('date_to=' + encodeURIComponent(el('report-to').value));
+    }
+    if (report === 'sales') params.push('group_by=' + encodeURIComponent(el('report-group').value || 'day'));
+    if (report === 'personal' && el('personal-report-affects').value) {
+      params.push('affects_plante=' + encodeURIComponent(el('personal-report-affects').value));
     }
     return params;
   }
 
-  function apiUrl() {
+  function exportReport(format) {
     const params = filters();
-    return '/api/reports/' + encodeURIComponent(reportType()) + (params.length ? '?' + params.join('&') : '');
-  }
-
-  function exportUrl(format) {
-    const params = filters();
-    params.unshift('report=' + encodeURIComponent(reportType()));
-    params.push('format=' + encodeURIComponent(format));
-    return '/api/reports/export?' + params.join('&');
+    params.unshift('report=' + (report === 'personal' ? 'personal_expenses' : report));
+    params.push('format=' + format);
+    return App.download('/api/reports/export?' + params.join('&'), 'monster_reporte.' + format);
   }
 
   async function load() {
-    if (local.loading) return;
-    local.loading = true;
-    const button = el('btn-report-apply');
-    if (button) button.disabled = true;
+    const from = el('report-from').value;
+    const to = el('report-to').value;
+    if (report !== 'inventory' && (!validDate(from) || !validDate(to))) return;
+    const request = ++reportRequest;
+    const path = report === 'personal' ? 'personal-expenses' : report;
+    const params = filters();
     try {
-      const payload = await App.api(apiUrl());
-      render(payload);
+      const payload = await App.api('/api/reports/' + path + (params.length ? '?' + params.join('&') : ''));
+      if (request !== reportRequest) return;
+      if (report === 'personal') renderPersonal(payload);
+      else render(payload);
     } catch (error) {
-      await App.showError(error);
-    } finally {
-      local.loading = false;
-      if (button) button.disabled = false;
+      if (request === reportRequest) await App.showError(error);
     }
   }
 
-  async function exportReport(format) {
-    try {
-      App.loading('Generando archivo…');
-      const response = await window.fetch(exportUrl(format), { credentials: 'same-origin' });
-      if (!response.ok) {
-        let message = 'No se pudo generar el archivo.';
-        try {
-          const payload = await response.json();
-          message = payload.message || message;
-        } catch (error) {
-          /* respuesta no JSON */
-        }
-        throw new App.ApiError(message, response.status);
-      }
-      const blob = await response.blob();
-      const disposition = response.headers.get('Content-Disposition') || '';
-      const match = disposition.match(/filename="([^"]+)"/);
-      const filename = match ? match[1] : 'monster_reporte.' + format;
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
-      App.closeLoading();
-      await App.toast('Archivo generado.');
-    } catch (error) {
-      App.closeLoading();
-      await App.showError(error);
-    }
+  function selectReport(name) {
+    report = name;
+    document.querySelectorAll('#report-tabs [data-report]').forEach(function (tab) {
+      const active = tab.getAttribute('data-report') === name;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active && tab.scrollIntoView) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    el('section-business-reports').hidden = name === 'personal';
+    el('section-personal-reports').hidden = name !== 'personal';
+    el('report-group-wrap').hidden = name !== 'sales';
+    el('report-period').hidden = name === 'inventory';
+    const url = new URL(window.location.href);
+    if (name === 'sales') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', name);
+    window.history.replaceState(window.history.state, '', url);
+    return load();
   }
 
   // ---------------------------------------------------------------------------
-  // Gastos Personales (Sección completamente separada de los reportes del negocio)
+  // Gastos del negocio
   // ---------------------------------------------------------------------------
-  let currentSection = 'business';
-  const personalLocal = { payload: null, loading: false };
-
-  function switchSection(section) {
-    currentSection = section;
-    const isBusiness = section === 'business';
-
-    const tabBiz = el('tab-business-reports');
-    const tabPer = el('tab-personal-reports');
-    if (tabBiz) {
-      tabBiz.classList.toggle('is-active', isBusiness);
-      tabBiz.setAttribute('aria-selected', isBusiness ? 'true' : 'false');
-    }
-    if (tabPer) {
-      tabPer.classList.toggle('is-active', !isBusiness);
-      tabPer.setAttribute('aria-selected', !isBusiness ? 'true' : 'false');
-    }
-
-    const secBiz = el('section-business-reports');
-    const secPer = el('section-personal-reports');
-    if (secBiz) secBiz.hidden = !isBusiness;
-    if (secPer) secPer.hidden = isBusiness;
-
-    if (!isBusiness) {
-      if (!personalLocal.payload) {
-        loadPersonalReport().catch(App.showError);
-      }
-    }
-  }
-
-  function personalFilters() {
-    const params = [];
-    if (App.currentStoreId()) params.push('store_id=' + encodeURIComponent(App.currentStoreId()));
-    const from = el('personal-report-from') ? el('personal-report-from').value : '';
-    const to = el('personal-report-to') ? el('personal-report-to').value : '';
-    const affects = el('personal-report-affects') ? el('personal-report-affects').value : '';
-    if (from) params.push('date_from=' + encodeURIComponent(from));
-    if (to) params.push('date_to=' + encodeURIComponent(to));
-    if (affects) params.push('affects_plante=' + encodeURIComponent(affects));
-    return params;
-  }
-
-  function personalApiUrl() {
-    const params = personalFilters();
-    return '/api/reports/personal-expenses' + (params.length ? '?' + params.join('&') : '');
-  }
-
-  function personalExportUrl(format) {
-    const params = personalFilters();
-    params.unshift('report=personal_expenses');
-    params.push('format=' + encodeURIComponent(format));
-    return '/api/reports/export?' + params.join('&');
-  }
-
   function renderPersonalSummary(summary) {
     let total = 0;
     let affects = 0;
@@ -346,60 +430,12 @@
     }).join('');
   }
 
-  async function loadPersonalReport() {
-    if (personalLocal.loading) return;
-    personalLocal.loading = true;
-    const button = el('btn-personal-report-apply');
-    if (button) button.disabled = true;
-    try {
-      const payload = await App.api(personalApiUrl());
-      personalLocal.payload = payload;
-      setText('personal-report-title', payload.title || 'Reporte de gastos personales');
-      setText('personal-report-subtitle', (payload.scope_label || '') + ' · ' + formatValue(payload.date_from, 'date') + ' a ' + formatValue(payload.date_to, 'date'));
-      setText('personal-report-scope', payload.scope_label || '—');
-      setText('personal-report-rows', number((payload.rows || []).length) + ' registros');
-      renderPersonalSummary(payload.summary);
-      renderPersonalTable(payload.rows);
-    } catch (error) {
-      await App.showError(error);
-    } finally {
-      personalLocal.loading = false;
-      if (button) button.disabled = false;
-    }
-  }
-
-  async function exportPersonalReport(format) {
-    try {
-      App.loading('Generando exportación de gastos del negocio…');
-      const response = await window.fetch(personalExportUrl(format), { credentials: 'same-origin' });
-      if (!response.ok) {
-        let message = 'No se pudo generar el archivo de gastos del negocio.';
-        try {
-          const payload = await response.json();
-          message = payload.message || message;
-        } catch (e) {
-          /* noop */
-        }
-        throw new App.ApiError(message, response.status);
-      }
-      const blob = await response.blob();
-      const disposition = response.headers.get('Content-Disposition') || '';
-      const match = disposition.match(/filename="([^"]+)"/);
-      const filename = match ? match[1] : 'monster_gastos_personales.' + format;
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
-      App.closeLoading();
-      await App.toast('Archivo de gastos descargado.');
-    } catch (error) {
-      App.closeLoading();
-      await App.showError(error);
-    }
+  function renderPersonal(payload) {
+    setText('personal-report-title', payload.title || 'Gastos del negocio');
+    setText('personal-report-subtitle', (payload.scope_label || '') + ' · ' + rangeLabel(payload));
+    setText('personal-report-rows', plural((payload.rows || []).length, 'registro', 'registros'));
+    renderPersonalSummary(payload.summary);
+    renderPersonalTable(payload.rows);
   }
 
   async function deletePersonalFromReport(id) {
@@ -411,17 +447,11 @@
     if (!confirmed) return;
     try {
       await App.api('/api/capital/personal-expenses/' + id, { method: 'DELETE' });
-      App.toast('Gasto personal eliminado.');
-      personalLocal.payload = null;
-      await loadPersonalReport();
+      App.toast('Gasto eliminado.');
+      await load();
     } catch (error) {
       await App.showError(error);
     }
-  }
-
-  function toggleGroup() {
-    const wrap = el('report-group-wrap');
-    if (wrap) wrap.hidden = reportType() !== 'sales';
   }
 
   async function boot() {
@@ -430,79 +460,60 @@
     if (!(await App.guard('reports'))) return;
 
     try {
-      const range = monthRange();
-      const from = el('report-from');
-      const to = el('report-to');
-      if (from) from.value = range.from;
-      if (to) to.value = range.to;
-
-      const perFrom = el('personal-report-from');
-      const perTo = el('personal-report-to');
-      if (perFrom) perFrom.value = range.from;
-      if (perTo) perTo.value = range.to;
+      setRange(presetRange('month'));
 
       await App.initStorePicker('page-store', function () {
-        if (currentSection === 'personal') {
-          loadPersonalReport().catch(App.showError);
-        } else {
-          load().catch(App.showError);
-        }
+        loadClosing();
+        load();
       }, { allowAll: true });
 
-      const tabBiz = el('tab-business-reports');
-      const tabPer = el('tab-personal-reports');
-      if (tabBiz) tabBiz.addEventListener('click', function () { switchSection('business'); });
-      if (tabPer) tabPer.addEventListener('click', function () { switchSection('personal'); });
+      el('closing-date').addEventListener('change', function () {
+        if (!el('closing-date').value && closingToday) el('closing-date').value = closingToday;
+        if (validDate(el('closing-date').value)) loadClosing();
+      });
+      el('closing-rows').addEventListener('click', onClosingClick);
+      // Al volver de cerrar la caja en otra pestaña, el botón ya aparece.
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) loadClosing();
+      });
 
-      const type = el('report-type');
-      if (type) type.addEventListener('change', function () { toggleGroup(); load().catch(App.showError); });
-      const apply = el('btn-report-apply');
-      if (apply) apply.addEventListener('click', function () { load().catch(App.showError); });
-      const reset = el('btn-report-reset');
-      if (reset) {
-        reset.addEventListener('click', function () {
-          const current = monthRange();
-          if (from) from.value = current.from;
-          if (to) to.value = current.to;
-          load().catch(App.showError);
+      el('report-tabs').addEventListener('click', function (event) {
+        const tab = event.target.closest('[data-report]');
+        if (tab) selectReport(tab.getAttribute('data-report'));
+      });
+      document.querySelectorAll('[data-preset]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          setRange(presetRange(button.getAttribute('data-preset')));
+          load();
         });
-      }
-      const csv = el('btn-export-csv');
-      if (csv) csv.addEventListener('click', function () { exportReport('csv').catch(App.showError); });
-      const xlsx = el('btn-export-xlsx');
-      if (xlsx) xlsx.addEventListener('click', function () { exportReport('xlsx').catch(App.showError); });
+      });
+      ['report-from', 'report-to'].forEach(function (id) {
+        el(id).addEventListener('change', function () {
+          const from = el('report-from');
+          const to = el('report-to');
+          // Si el rango queda al revés, el otro extremo sigue al que se cambió.
+          if (validDate(from.value) && validDate(to.value) && from.value > to.value) {
+            if (id === 'report-from') to.value = from.value;
+            else from.value = to.value;
+          }
+          syncPresets();
+          load();
+        });
+      });
+      el('report-group').addEventListener('change', load);
+      el('personal-report-affects').addEventListener('change', load);
+      el('btn-export-csv').addEventListener('click', function () { exportReport('csv'); });
+      el('btn-export-xlsx').addEventListener('click', function () { exportReport('xlsx'); });
+      el('personal-report-tbody').addEventListener('click', function (event) {
+        const button = event.target.closest('button[data-action="del-personal-report"]');
+        if (button) deletePersonalFromReport(Number(button.getAttribute('data-id')));
+      });
 
-      const perApply = el('btn-personal-report-apply');
-      if (perApply) perApply.addEventListener('click', function () { loadPersonalReport().catch(App.showError); });
-      const perReset = el('btn-personal-report-reset');
-      if (perReset) {
-        perReset.addEventListener('click', function () {
-          const current = monthRange();
-          if (perFrom) perFrom.value = current.from;
-          if (perTo) perTo.value = current.to;
-          loadPersonalReport().catch(App.showError);
-        });
-      }
-      const perCsv = el('btn-personal-export-csv');
-      if (perCsv) perCsv.addEventListener('click', function () { exportPersonalReport('csv').catch(App.showError); });
-      const perXlsx = el('btn-personal-export-xlsx');
-      if (perXlsx) perXlsx.addEventListener('click', function () { exportPersonalReport('xlsx').catch(App.showError); });
-      const perTbody = el('personal-report-tbody');
-      if (perTbody) {
-        perTbody.addEventListener('click', function (event) {
-          const button = event.target.closest('button[data-action="del-personal-report"]');
-          if (!button) return;
-          deletePersonalFromReport(Number(button.getAttribute('data-id'))).catch(App.showError);
-        });
-      }
-
-      toggleGroup();
-      const urlTab = new URLSearchParams(window.location.search).get('tab');
-      if (urlTab === 'personal') {
-        switchSection('personal');
-      } else {
-        await load();
-      }
+      const wanted = new URLSearchParams(window.location.search).get('tab');
+      await Promise.all([
+        loadClosing(),
+        selectReport(REPORTS.indexOf(wanted) !== -1 ? wanted : 'sales'),
+      ]);
     } catch (error) {
       await App.showError(error);
     }

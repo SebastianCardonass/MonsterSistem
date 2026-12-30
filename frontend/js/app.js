@@ -394,6 +394,43 @@
     return state.storeId || null;
   }
 
+  /* Descarga un archivo del servidor con el nombre que este le da. */
+  async function download(path, fallbackName) {
+    loading('Generando archivo…');
+    try {
+      let response;
+      try {
+        response = await window.fetch(path, { credentials: 'same-origin' });
+      } catch (error) {
+        throw new ApiError('No se pudo conectar con el servidor. Revisa tu conexión.', 0);
+      }
+      if (!response.ok) {
+        let message = 'No se pudo generar el archivo.';
+        try {
+          message = (await response.json()).message || message;
+        } catch (error) {
+          /* respuesta no JSON */
+        }
+        throw new ApiError(message, response.status);
+      }
+      const blob = await response.blob();
+      const match = (response.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = match ? match[1] : fallbackName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
+      closeLoading();
+      await toast('Archivo descargado.');
+    } catch (error) {
+      closeLoading();
+      await showError(error);
+    }
+  }
+
   function setStoreId(value) {
     state.storeId = value ? Number(value) : null;
     try {
@@ -941,6 +978,7 @@
     isAdmin: isAdmin,
     currentStoreId: currentStoreId,
     setStoreId: setStoreId,
+    download: download,
     initStorePicker: initStorePicker,
     withStoreQuery: withStoreQuery,
     deviceStatusLabel: deviceStatusLabel,

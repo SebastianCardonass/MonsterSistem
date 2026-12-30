@@ -90,6 +90,7 @@
     setHidden('btn-cash-expense', !data.can_close);
     setHidden('btn-cash-close', !data.can_close);
     setHidden('btn-cash-reopen', !data.can_reopen);
+    setHidden('btn-cash-download', !data.can_reopen);
 
     setText('cash-opening', money(data.totals.opening));
     setText(
@@ -166,7 +167,7 @@
     const body = el('closings-tbody');
     if (!body) return;
     if (!items.length) {
-      body.innerHTML = '<tr><td colspan="8" class="empty-state"><strong>Sin cierres</strong>Cuando cierres la caja aparecerá aquí.</td></tr>';
+      body.innerHTML = '<tr><td colspan="9" class="empty-state"><strong>Sin cierres</strong>Cuando cierres la caja aparecerá aquí.</td></tr>';
       return;
     }
     body.innerHTML = items.map(function (closing) {
@@ -182,6 +183,9 @@
         '  <td class="text-right cell-strong ' + cls + '">' + App.escapeHtml(difference) + '</td>',
         '  <td><span class="badge ' + (closing.status === 'reabierta' ? 'badge-warning' : 'badge-inactive') + '">' + (closing.status === 'reabierta' ? 'Reabierta' : 'Cerrada') + '</span></td>',
         '  <td class="cell-muted">' + App.escapeHtml(closing.notes || '—') + '</td>',
+        '  <td class="text-right">' + (closing.status === 'cerrada'
+          ? '<button class="btn btn-ghost btn-sm" type="button" data-closing-store="' + closing.store_id + '" data-closing-date="' + App.escapeHtml(closing.business_date) + '">Descargar</button>'
+          : '') + '</td>',
         '</tr>',
       ].join('');
     }).join('');
@@ -232,6 +236,13 @@
   async function refreshAll() {
     await load();
     await loadClosings();
+  }
+
+  function downloadClosing(store, date) {
+    return App.download(
+      '/api/cash/closing.pdf?store_id=' + encodeURIComponent(store) + '&business_date=' + encodeURIComponent(date),
+      'Cierre-' + date + '.pdf'
+    );
   }
 
   function payloadBase() {
@@ -392,8 +403,18 @@
         body: Object.assign(payloadBase(), result.value),
       });
       App.closeLoading();
-      await App.toast('Caja cerrada.');
+      const closed = payloadBase();
       await refreshAll();
+      const next = await App.fire({
+        icon: 'success',
+        title: 'Caja cerrada',
+        text: 'El cierre del día ya está listo. También queda en Reportes.',
+        showCancelButton: true,
+        confirmButtonText: 'Descargar cierre',
+        cancelButtonText: 'Ahora no',
+        reverseButtons: true,
+      });
+      if (next.isConfirmed) await downloadClosing(closed.store_id, closed.business_date);
     } catch (error) {
       App.closeLoading();
       await App.showError(error);
@@ -446,7 +467,8 @@
     try {
       const dateInput = el('cash-date');
       if (dateInput) {
-        dateInput.value = todayValue();
+        const wanted = new URLSearchParams(window.location.search).get('date') || '';
+        dateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(wanted) ? wanted : todayValue();
         dateInput.addEventListener('change', function () { refreshAll().catch(App.showError); });
       }
       await App.initStorePicker('page-store', function () {
@@ -468,6 +490,16 @@
       if (closeButton) closeButton.addEventListener('click', function () { closeCash().catch(App.showError); });
       const reopenButton = el('btn-cash-reopen');
       if (reopenButton) reopenButton.addEventListener('click', function () { reopenCash().catch(App.showError); });
+
+      const downloadButton = el('btn-cash-download');
+      if (downloadButton) downloadButton.addEventListener('click', function () { downloadClosing(storeId(), businessDate()); });
+      const closingsBody = el('closings-tbody');
+      if (closingsBody) {
+        closingsBody.addEventListener('click', function (event) {
+          const button = event.target.closest('button[data-closing-date]');
+          if (button) downloadClosing(button.getAttribute('data-closing-store'), button.getAttribute('data-closing-date'));
+        });
+      }
 
       await refreshAll();
     } catch (error) {

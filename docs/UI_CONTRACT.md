@@ -908,6 +908,8 @@ Objeto de respuesta (resumen):
 | GET | `/api/cash/current` | `cash` | `store_id?`, `business_date?` | Estado de la caja de la fecha (por defecto hoy) |
 | GET | `/api/cash/movements` | `cash` | `store_id?`, `date_from?`, `date_to?`, `limit?` (1–500, 300) | Movimientos, incluidos los generados por ventas |
 | GET | `/api/cash/closings` | `cash` | `store_id?`, `date_from?`, `date_to?`, `limit?` (1–500, 100) | Historial de cierres |
+| GET | `/api/cash/daily-closings` | `cash` **o** `reports` | `store_id?`, `business_date?` (hoy) | `business_date`, `today`, `is_today` y `stores[]` con `status` (`sin_apertura`, `abierta`, `reabierta`, `cerrada`) y las cifras del cierre |
+| GET | `/api/cash/closing.pdf` | `cash` **o** `reports` | `store_id`, `business_date?` (hoy) | PDF del cierre; **409** si la caja de esa fecha no está cerrada |
 | POST | `/api/cash/open` | `cash` (+CSRF) | `store_id`, `business_date?`, `opening_amount`, `notes?` | Estado de caja — **201** |
 | POST | `/api/cash/movements` | `cash` (+CSRF) | `store_id`, `business_date?`, `movement_type`, `concept`, `amount`, `payment_method?` | Estado de caja — **201** |
 | POST | `/api/cash/close` | `cash` (+CSRF) | `store_id`, `business_date?`, `counted_cash`, `notes?` | Estado de caja cerrada — **200** |
@@ -2232,7 +2234,7 @@ vendedor recibe “Acceso restringido” y vuelve a `/home`.
 | `#cash-income`, `#cash-expenses`, `#cash-expected` | texto | Ingresos, egresos y efectivo esperado. |
 | `#cash-counted`, `#cash-counted-hint`, `#cash-difference` | texto | Conteo y diferencia del cierre. |
 | `#pay-cash`, `#pay-transfer`, `#pay-card`, `#pay-mixed`, `#pay-total` | texto | Desglose por medio de pago. |
-| `#btn-cash-open`, `#btn-cash-income`, `#btn-cash-expense`, `#btn-cash-close`, `#btn-cash-reopen` | botón | Acciones habilitadas según `can_open`, `can_close` y `can_reopen`. |
+| `#btn-cash-open`, `#btn-cash-income`, `#btn-cash-expense`, `#btn-cash-close`, `#btn-cash-reopen`, `#btn-cash-download` | botón | Acciones habilitadas según `can_open`, `can_close` y `can_reopen` (la descarga del cierre aparece con la caja cerrada). |
 | `#movements-tbody`, `#movements-count` | tabla/texto | Movimientos de la fecha, incluidas ventas. Cada fila muestra badge `Ingreso`/`Egreso`, concepto y, si existe, `reference_type #reference_id`. |
 | `#closings-tbody`, `#btn-closings-refresh` | tabla/botón | Historial de cierres (30 más recientes). |
 | `#closing-status`, `#closing-user`, `#closing-at`, `#closing-notes`, `#closing-reopen` | texto | Detalle del cierre y reapertura. |
@@ -2261,29 +2263,30 @@ ventas en el punto de venta.
 `frontend/js/reports.js`. Solo `reports` (superadministrador y administrador).
 El vendedor recibe “Acceso restringido” y vuelve a `/home`.
 
-La pantalla cuenta con pestañas de primer nivel `#tab-business-reports` y `#tab-personal-reports`:
-- **Reportes del negocio** (`#section-business-reports`): Mantiene intactos y aislados los 6 reportes de operación empresarial.
-- **Gastos personales** (`#section-personal-reports`): Suite independiente para auditar y exportar los gastos propios del administrador/usuarios. Admite URL directa `/reportes?tab=personal`.
+Arriba, el **cierre del día** por tienda; debajo, un reporte a la vez elegido en
+pestañas. Todos comparten el mismo periodo y los mismos botones de descarga.
+Admite URL directa con `?tab=` (`cash`, `personal`, `inventory`, `purchases`,
+`maintenance`, `loans`; sin parámetro abre ventas).
 
 | Selector | Tipo | Uso |
 |---|---|---|
-| `#tab-business-reports`, `#tab-personal-reports` | tabs | Alternan entre la vista de reportes del negocio y gastos personales. |
 | `#page-store` | select | Tienda o “Todas las tiendas” para el superadministrador. |
-| `#report-type` | select | `sales`, `inventory`, `purchases`, `maintenance`, `loans` o `cash`. |
+| `#closing-date`, `#closing-hint`, `#closing-rows` | input/texto/div | Fecha y estado del cierre, una fila por tienda. |
+| `[data-closing-download]` | botón | Descarga el PDF del cierre; solo existe si la caja está cerrada. |
+| `[data-closing-store]` | enlace | Abre `/caja?date=` en la tienda de la fila. |
+| `#report-tabs [data-report]` | tabs | `sales`, `cash`, `personal`, `inventory`, `purchases`, `maintenance` o `loans`. |
+| `#report-period`, `[data-preset]` | div/botones | Hoy, ayer, 7 días, este mes o mes pasado. Oculto en inventario, que muestra existencias actuales. |
+| `#report-from`, `#report-to` | input date | Rango; por defecto el mes actual. Se aplica al cambiar. |
+| `#btn-export-csv`, `#btn-export-xlsx` | botón | Descarga el reporte visible con todas sus columnas. |
+| `#report-summary` | div | Las cuatro cifras principales del reporte. |
+| `#report-breakdown-card`, `#report-breakdown` | div | Barras: medios de pago en ventas, distribución en los demás. |
+| `#report-figures-card`, `#report-figures` | div/dl | El resto de las cifras del resumen. |
+| `#report-title`, `#report-subtitle`, `#report-rows` | texto | Título, alcance, rango y número de filas. |
 | `#report-group-wrap`, `#report-group` | div/select | Agrupación de ventas (`day`, `payment`, `user`, `product`); oculta en otros reportes. |
-| `#report-from`, `#report-to` | input date | Rango del negocio; por defecto el mes actual. |
-| `#btn-report-apply`, `#btn-report-reset` | botón | Aplicar filtros o volver al mes actual del negocio. |
-| `#btn-export-csv`, `#btn-export-xlsx` | botón | Descarga el reporte del negocio visible en CSV o Excel. |
-| `#report-title`, `#report-subtitle`, `#report-scope`, `#report-rows` | texto | Título, alcance, rango y número de filas del negocio. |
-| `#report-summary` | div | Tarjetas `.stat-card` con el resumen del negocio. |
-| `#report-breakdown-card`, `#report-breakdown`, `#report-breakdown-title` | div | Desglose en barras; se oculta si no hay datos. |
-| `#report-thead`, `#report-tbody` | tabla | Columnas y filas generadas desde `columns` y `rows`. |
-| `#personal-report-from`, `#personal-report-to` | input date | Rango de fechas para gastos personales. |
-| `#personal-report-affects` | select | Filtro de efecto en el plante (Todos / Solo resta / Solo no resta). |
-| `#btn-personal-report-apply`, `#btn-personal-report-reset` | botón | Aplicar o reiniciar filtros de gastos personales. |
-| `#btn-personal-export-csv`, `#btn-personal-export-xlsx` | botón | Descarga el reporte de gastos personales en CSV o Excel. |
-| `#personal-stat-total`, `#personal-stat-affects`, `#personal-stat-non-affects`, `#personal-stat-count` | strong | Métricas resumen de gastos personales. |
-| `#personal-report-tbody` | tbody | Filas de gastos personales con opción de eliminación (`data-action="del-personal-report"`). |
+| `#report-thead`, `#report-tbody` | tabla | Generadas desde `columns` y `rows`; por día se omiten las columnas secundarias que estén todas en cero. |
+| `#personal-report-affects` | select | Filtro de efecto en el plante. |
+| `#personal-stat-total`, `#personal-stat-affects`, `#personal-stat-non-affects`, `#personal-stat-count` | strong | Resumen de gastos del negocio. |
+| `#personal-report-tbody` | tbody | Filas de gastos con opción de eliminación (`data-action="del-personal-report"`). |
 
 Las celdas monetarias y numéricas se alinean a la derecha. La exportación usa
 `fetch` con la cookie de sesión y descarga el blob con el nombre que envía

@@ -1337,6 +1337,7 @@ def _build_report(
     date_from: Optional[str],
     date_to: Optional[str],
     group_by: str,
+    affects_plante: Optional[bool] = None,
 ) -> dict:
     if report == "sales":
         return sales_report(
@@ -1374,6 +1375,7 @@ def _build_report(
             store_id=store_id,
             date_from=date_from,
             date_to=date_to,
+            affects_plante=affects_plante,
         )
     raise ApiError(
         "El reporte solicitado no es válido.",
@@ -1500,6 +1502,7 @@ def export_report(
     date_from: Optional[str],
     date_to: Optional[str],
     group_by: str = "day",
+    affects_plante: Optional[bool] = None,
 ) -> tuple[bytes, str, str]:
     report = (report or "").strip().lower()
     file_format = (file_format or "xlsx").strip().lower()
@@ -1524,6 +1527,7 @@ def export_report(
         date_from=date_from,
         date_to=date_to,
         group_by=group_by,
+        affects_plante=affects_plante,
     )
     content = _csv_bytes(payload) if file_format == "csv" else _xlsx_bytes(payload)
     mimetype = (

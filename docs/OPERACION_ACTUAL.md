@@ -38,11 +38,13 @@ servicio lo retira del inventario mediante borrado lógico y registra el evento
 `backend/python/services/sales_service.py`, `backend/templates/receipt.html` y
 `backend/python/services/invoice_service.py`.
 
-**Pendiente de comprobar:** `report_service._sale_payable` resta la deuda
-pendiente, pero su fórmula omite `trade_in_total`. En pagos de un solo método
-esto puede desalinear el reporte de ventas y lo registrado en caja. El Plante
-también usa su propia expresión `_PAYABLE`. Comparar ambos resultados con una
-venta de prueba antes de cambiar la lógica contable.
+**Medios de pago:** en Reportes, Caja y el PDF del cierre, `_sale_received`
+excluye la retoma de efectivo, transferencia, tarjeta y mixto, y la muestra
+aparte como `trade_in_total`. El total vendido y la utilidad la incluyen.
+
+**Plante:** no restar la retoma en `capital_service`. La venta suma completa y la
+compra vinculada (método `retoma`) ya la descuenta; restarla otra vez la
+duplicaría. `sales_cash` del Plante sí la incluye, pero es solo informativo.
 
 ## Proveedor y reparación pendiente por equipo
 

@@ -61,6 +61,11 @@ def _sale_payable(sale: Sale) -> Decimal:
     return Decimal(str(sale.total or 0)) - Decimal(str(sale.debt_pending_total or 0))
 
 
+def _sale_received(sale: Sale) -> Decimal:
+    """Dinero que entró: la retoma es un equipo recibido, no un medio de pago."""
+    return _sale_payable(sale) - Decimal(str(sale.trade_in_total or 0))
+
+
 def _transfer_portion(breakdown: dict) -> Decimal:
     return sum(
         (
@@ -74,7 +79,7 @@ def _transfer_portion(breakdown: dict) -> Decimal:
 
 def _cash_portion(sale: Sale) -> Decimal:
     if sale.payment_method == "efectivo":
-        return _sale_payable(sale)
+        return _sale_received(sale)
     if sale.payment_method == "mixto":
         breakdown = sale.payment_breakdown or {}
         return Decimal(str(breakdown.get("efectivo") or 0))
@@ -83,7 +88,7 @@ def _cash_portion(sale: Sale) -> Decimal:
 
 def _method_portion(sale: Sale, method: str) -> Decimal:
     if sale.payment_method == method and method != "mixto":
-        return _sale_payable(sale)
+        return _sale_received(sale)
     if sale.payment_method == "mixto":
         breakdown = sale.payment_breakdown or {}
         if method == "transferencia":
@@ -108,8 +113,11 @@ def _sales_summary(db: Session, store: Store, business_date: date) -> dict:
     transfer = sum((_method_portion(sale, "transferencia") for sale in sales), Decimal("0.00"))
     card = sum((_method_portion(sale, "tarjeta") for sale in sales), Decimal("0.00"))
     mixed = sum(
-        (_sale_payable(sale) for sale in sales if sale.payment_method == "mixto"),
+        (_sale_received(sale) for sale in sales if sale.payment_method == "mixto"),
         Decimal("0.00"),
+    )
+    trade_in_total = sum(
+        (Decimal(str(sale.trade_in_total or 0)) for sale in sales), Decimal("0.00")
     )
     gift_total = sum((Decimal(str(sale.gift_total or 0)) for sale in sales), Decimal("0.00"))
     debt_pending_total = sum(
@@ -122,6 +130,7 @@ def _sales_summary(db: Session, store: Store, business_date: date) -> dict:
         "transfer": transfer,
         "card": card,
         "mixed": mixed,
+        "trade_in_total": trade_in_total,
         "gift_total": gift_total,
         "debt_pending_total": debt_pending_total,
     }
@@ -203,6 +212,7 @@ def _build_current(db: Session, store: Store, business_date: date) -> dict:
             "transfer": float(sales["transfer"]),
             "card": float(sales["card"]),
             "mixed": float(sales["mixed"]),
+            "trade_in_total": float(sales["trade_in_total"]),
             "gift_total": float(sales["gift_total"]),
             "debt_pending_total": float(sales["debt_pending_total"]),
         },

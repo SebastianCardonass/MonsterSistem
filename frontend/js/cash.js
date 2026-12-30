@@ -115,6 +115,9 @@
     setText('pay-transfer', money(data.sales.transfer));
     setText('pay-card', money(data.sales.card));
     setText('pay-mixed', money(data.sales.mixed));
+    setText('pay-trade-in', money(data.sales.trade_in_total));
+    setHidden('pay-trade-in-label', !data.sales.trade_in_total);
+    setHidden('pay-trade-in', !data.sales.trade_in_total);
     setText('pay-total', money(data.sales.total));
 
     const closing = data.closing;

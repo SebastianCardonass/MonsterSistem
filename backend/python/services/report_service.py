@@ -46,6 +46,7 @@ PAYMENT_LABELS = {
     "transferencia": "Transferencia",
     "tarjeta": "Tarjeta",
     "mixto": "Mixto",
+    "retoma": "Equipos recibidos en retoma",
 }
 PURCHASE_TYPE_LABELS = {"usado": "Usado", "mercancia": "Mercancía"}
 MAINTENANCE_STATUS_LABELS = {
@@ -152,6 +153,11 @@ def _sale_payable(sale: Sale) -> Decimal:
     return _decimal(sale.total) - _decimal(sale.debt_pending_total)
 
 
+def _sale_received(sale: Sale) -> Decimal:
+    """Dinero que entró: la retoma es un equipo recibido, no un medio de pago."""
+    return _sale_payable(sale) - _decimal(sale.trade_in_total)
+
+
 def _transfer_portion(breakdown: dict) -> Decimal:
     return sum(
         (
@@ -165,7 +171,7 @@ def _transfer_portion(breakdown: dict) -> Decimal:
 
 def _cash_portion(sale: Sale) -> Decimal:
     if sale.payment_method == "efectivo":
-        return _sale_payable(sale)
+        return _sale_received(sale)
     if sale.payment_method == "mixto":
         return _decimal((sale.payment_breakdown or {}).get("efectivo"))
     return Decimal("0.00")
@@ -173,7 +179,7 @@ def _cash_portion(sale: Sale) -> Decimal:
 
 def _method_portion(sale: Sale, method: str) -> Decimal:
     if sale.payment_method == method and method != "mixto":
-        return _sale_payable(sale)
+        return _sale_received(sale)
     if sale.payment_method == "mixto":
         if method == "transferencia":
             return _transfer_portion(sale.payment_breakdown or {})
@@ -259,9 +265,10 @@ def sales_report(
     transfer = sum((_method_portion(sale, "transferencia") for sale in completed), Decimal("0.00"))
     card = sum((_method_portion(sale, "tarjeta") for sale in completed), Decimal("0.00"))
     mixed = sum(
-        (_sale_payable(sale) for sale in completed if sale.payment_method == "mixto"),
+        (_sale_received(sale) for sale in completed if sale.payment_method == "mixto"),
         Decimal("0.00"),
     )
+    trade_in_total = sum((_decimal(sale.trade_in_total) for sale in completed), Decimal("0.00"))
     cancelled_total = sum((_decimal(sale.total) for sale in cancelled), Decimal("0.00"))
 
     item_rows: list[Any] = []
@@ -302,6 +309,7 @@ def sales_report(
                 "transfer": Decimal("0.00"),
                 "card": Decimal("0.00"),
                 "mixed": Decimal("0.00"),
+                "trade_in_total": Decimal("0.00"),
                 "cancelled_count": 0,
                 "cancelled_total": Decimal("0.00"),
             },
@@ -318,7 +326,8 @@ def sales_report(
         row["cash"] += _cash_portion(sale)
         row["transfer"] += _method_portion(sale, "transferencia")
         row["card"] += _method_portion(sale, "tarjeta")
-        row["mixed"] += _sale_payable(sale) if sale.payment_method == "mixto" else Decimal("0.00")
+        row["mixed"] += _sale_received(sale) if sale.payment_method == "mixto" else Decimal("0.00")
+        row["trade_in_total"] += _decimal(sale.trade_in_total)
     for sale in cancelled:
         row = bucket(_sale_date(sale, timezone_name))
         row["cancelled_count"] += 1
@@ -331,7 +340,13 @@ def sales_report(
             {"method": sale.payment_method, "count": 0, "total": Decimal("0.00")},
         )
         entry["count"] += 1
-        entry["total"] += _sale_payable(sale)
+        entry["total"] += _sale_received(sale)
+    if trade_in_total:
+        by_payment["retoma"] = {
+            "method": "retoma",
+            "count": sum(1 for sale in completed if _decimal(sale.trade_in_total)),
+            "total": trade_in_total,
+        }
     breakdown = [
         {
             "label": PAYMENT_LABELS.get(method, method),
@@ -339,7 +354,9 @@ def sales_report(
             "value": _money(entry["total"]),
             "count": entry["count"],
         }
-        for method, entry in sorted(by_payment.items())
+        for method, entry in sorted(
+            by_payment.items(), key=lambda pair: (pair[0] == "retoma", pair[0])
+        )
     ]
 
     columns: list[dict]
@@ -356,7 +373,9 @@ def sales_report(
                 "count": entry["count"],
                 "total": _money(entry["total"]),
             }
-            for method, entry in sorted(by_payment.items())
+            for method, entry in sorted(
+                by_payment.items(), key=lambda pair: (pair[0] == "retoma", pair[0])
+            )
         ]
     elif group_by == "user":
         by_user: dict[int, dict] = {}
@@ -475,6 +494,7 @@ def sales_report(
             {"key": "transfer", "label": "Transferencia", "format": "money"},
             {"key": "card", "label": "Tarjeta", "format": "money"},
             {"key": "mixed", "label": "Mixto", "format": "money"},
+            {"key": "trade_in_total", "label": "Retomas", "format": "money"},
             {"key": "cancelled_count", "label": "Anuladas", "format": "number"},
             {"key": "cancelled_total", "label": "Valor anulado", "format": "money"},
         ]
@@ -491,6 +511,7 @@ def sales_report(
                 "transfer": _money(entry["transfer"]),
                 "card": _money(entry["card"]),
                 "mixed": _money(entry["mixed"]),
+                "trade_in_total": _money(entry["trade_in_total"]),
                 "cancelled_count": entry["cancelled_count"],
                 "cancelled_total": _money(entry["cancelled_total"]),
             }
@@ -510,6 +531,7 @@ def sales_report(
         {"key": "transfer", "label": "Transferencia", "value": _money(transfer), "format": "money"},
         {"key": "card", "label": "Tarjeta", "value": _money(card), "format": "money"},
         {"key": "mixed", "label": "Pago mixto", "value": _money(mixed), "format": "money"},
+        {"key": "trade_in_total", "label": "Equipos recibidos en retoma", "value": _money(trade_in_total), "format": "money"},
         {"key": "cost", "label": "Costo estimado", "value": _money(cost), "format": "money"},
         {"key": "profit", "label": "Utilidad estimada", "value": _money(profit), "format": "money"},
         {"key": "cancelled_count", "label": "Ventas anuladas", "value": len(cancelled), "format": "number"},

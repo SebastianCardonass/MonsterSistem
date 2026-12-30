@@ -782,6 +782,8 @@ def sales_report_text(db: Session, actor: User, start: date, end: date, title: s
         f"Transferencia: {_money(value('transfer'))}",
         f"Tarjeta: {_money(value('card'))}",
     ]
+    if value("trade_in_total"):
+        lines.append(f"Equipos recibidos en retoma: {_money(value('trade_in_total'))}")
     if value("mixed"):
         lines.append(f"(De esto, pago mixto: {_money(value('mixed'))})")
     if value("discount"):

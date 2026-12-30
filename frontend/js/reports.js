@@ -14,9 +14,9 @@
     maintenance: ['orders', 'active', 'overdue', 'cost'],
     loans: ['loans', 'active', 'pending_total', 'paid_total'],
   };
-  const PAYMENT_FIGURES = ['cash', 'transfer', 'card'];
+  const PAYMENT_FIGURES = ['cash', 'transfer', 'card', 'trade_in_total'];
   // Columnas de la tabla por día que solo ocupan espacio cuando todo está en cero.
-  const OPTIONAL_COLUMNS = ['discount', 'gift_total', 'debt_pending_total', 'mixed', 'cancelled_count', 'cancelled_total'];
+  const OPTIONAL_COLUMNS = ['discount', 'gift_total', 'debt_pending_total', 'mixed', 'trade_in_total', 'cancelled_count', 'cancelled_total'];
 
   let report = 'sales';
   // Cada carga lleva un número: una respuesta vieja no pisa a la más reciente.
@@ -287,7 +287,9 @@
     const byKey = renderSummary(payload.summary || [], rows.length > 0);
     renderBreakdown(
       report === 'sales'
-        ? PAYMENT_FIGURES.map(function (key) { return byKey[key]; }).filter(Boolean)
+        ? PAYMENT_FIGURES.map(function (key) { return byKey[key]; }).filter(function (item) {
+          return item && (item.key !== 'trade_in_total' || Number(item.value) > 0);
+        })
         : payload.breakdown || [],
       rows.length > 0
     );

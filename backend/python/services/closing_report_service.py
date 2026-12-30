@@ -200,17 +200,12 @@ def _collect(db: Session, store: Store, closing: CashClosing) -> dict:
         ):
             items.setdefault(item.sale_id, []).append(item)
 
-    # La retoma es un equipo recibido, no dinero: se separa del medio de pago.
+    # La retoma es un equipo recibido, no dinero: _method_portion ya la excluye.
     trade_in = sum((_dec(sale.trade_in_total) for sale in completed), ZERO)
     methods = {}
     for method in ("efectivo", "transferencia", "tarjeta"):
         methods[method] = sum(
-            (
-                _method_portion(sale, method)
-                - (_dec(sale.trade_in_total) if sale.payment_method == method else ZERO)
-                for sale in completed
-            ),
-            ZERO,
+            (_method_portion(sale, method) for sale in completed), ZERO
         )
 
     user_ids = {row.user_id for row in movements} | {sale.user_id for sale in sales}

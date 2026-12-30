@@ -39,6 +39,7 @@ PAYMENT_LABELS = {
     "transferencia": "Transferencia",
     "tarjeta": "Tarjeta",
     "mixto": "Mixto",
+    "retoma": "Equipos recibidos en retoma",
 }
 
 
@@ -58,14 +59,6 @@ def _sale_date(sale: Sale, timezone_name: str) -> date:
 
 def _decimal(value) -> Decimal:
     return Decimal(str(value or 0))
-
-
-def _cash_portion(sale: Sale) -> Decimal:
-    if sale.payment_method == "efectivo":
-        return _decimal(sale.total)
-    if sale.payment_method == "mixto":
-        return _decimal((sale.payment_breakdown or {}).get("efectivo"))
-    return Decimal("0.00")
 
 
 def _month_cost(db: Session, sale_ids: list[int]) -> Decimal:
@@ -118,9 +111,9 @@ def get_dashboard(
         sale for sale in completed if _sale_date(sale, timezone_name) >= month_start
     ]
     today_total = sum((_decimal(sale.total) for sale in today_sales), Decimal("0.00"))
-    today_cash = sum((_cash_portion(sale) for sale in today_sales), Decimal("0.00"))
+    today_cash = sum((cash_service._cash_portion(sale) for sale in today_sales), Decimal("0.00"))
     month_total = sum((_decimal(sale.total) for sale in month_sales), Decimal("0.00"))
-    month_cash = sum((_cash_portion(sale) for sale in month_sales), Decimal("0.00"))
+    month_cash = sum((cash_service._cash_portion(sale) for sale in month_sales), Decimal("0.00"))
     month_cost = _month_cost(db, [sale.id for sale in month_sales]) if include_costs else None
     month_profit = (
         month_total - month_cost if month_cost is not None else None
@@ -158,7 +151,12 @@ def get_dashboard(
             sale.payment_method, {"count": 0, "total": Decimal("0.00")}
         )
         entry["count"] += 1
-        entry["total"] += _decimal(sale.total)
+        entry["total"] += cash_service._sale_received(sale)
+    trade_ins = [
+        _decimal(sale.trade_in_total) for sale in month_sales if _decimal(sale.trade_in_total)
+    ]
+    if trade_ins:
+        payment_map["retoma"] = {"count": len(trade_ins), "total": sum(trade_ins)}
     payment_methods = [
         {
             "method": method,
@@ -167,7 +165,9 @@ def get_dashboard(
             "total": float(entry["total"]),
         }
         for method, entry in sorted(
-            payment_map.items(), key=lambda item: item[1]["total"], reverse=True
+            payment_map.items(),
+            key=lambda item: (item[0] != "retoma", item[1]["total"]),
+            reverse=True,
         )
     ]
 

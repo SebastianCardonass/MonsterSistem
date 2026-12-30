@@ -38,7 +38,7 @@ servicio lo retira del inventario mediante borrado lógico y registra el evento
 `backend/python/services/sales_service.py`, `backend/templates/receipt.html` y
 `backend/python/services/invoice_service.py`.
 
-**Medios de pago:** en Reportes, Caja y el PDF del cierre, `_sale_received`
+**Medios de pago:** en Reportes, Caja, Dashboard y el PDF del cierre, `_sale_received`
 excluye la retoma de efectivo, transferencia, tarjeta y mixto, y la muestra
 aparte como `trade_in_total`. El total vendido y la utilidad la incluyen.
 

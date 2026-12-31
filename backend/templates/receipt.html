@@ -185,10 +185,14 @@
         font-size: {% if ticket_width_mm <= 58 %}9.4px{% else %}11px{% endif %};
       }
       .screen-actions { display: none !important; }
+      /* La térmica no imprime todo el rollo: 72 de 80 mm y 48 de 58 mm. En
+         porcentaje, para que sirva aunque el controlador escale la página. */
       .ticket {
-        width: 100%;
+        width: {% if ticket_width_mm <= 58 %}82%{% else %}88%{% endif %};
+        max-width: {% if ticket_width_mm <= 58 %}47.5mm{% else %}70.4mm{% endif %};
         margin: 0;
-        padding: 2mm;
+        padding: 2mm 1mm;
+        font-size: {% if ticket_width_mm <= 58 %}8.8px{% else %}10px{% endif %};
         box-shadow: none;
       }
     }
@@ -312,7 +316,7 @@
     <hr class="rule double">
     <h3 class="section-title">Relación IMEI</h3>
     {% for item in devices %}
-    <div class="line">{{ item.description|replace((item.serial_label or 'IMEI') ~ ' ' ~ item.imei, '')|trim }}</div>
+    <div class="line">{{ item.description|replace((item.serial_label or 'IMEI') ~ ' ' ~ item.imei, '')|trim(' ·') }}</div>
     <div class="line"><strong>{{ item.serial_label or 'IMEI' }} {{ item.imei }}</strong></div>
     {% endfor %}
     <div class="center">TOTAL MÓVILES. ( {{ devices|length }} )</div>

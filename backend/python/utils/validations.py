@@ -29,7 +29,7 @@ DEVICE_WARNING_LABELS = {
     "bateria": "Aviso de batería",
     "face_id": "Aviso de Face ID",
 }
-DEVICE_STATUSES = ("en_stock", "en_servicio", "prestado", "vendido")
+DEVICE_STATUSES = ("en_stock", "apartado", "en_servicio", "prestado", "vendido")
 PAYMENT_METHODS = ("efectivo", "transferencia", "tarjeta", "mixto")
 PURCHASE_TYPES = ("usado", "mercancia")
 

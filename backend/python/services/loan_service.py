@@ -40,7 +40,6 @@ from utils.validations import (
     require_text,
     to_money,
     validate_choice,
-    validate_cedula,
 )
 
 LOAN_TYPES = ("entre_tiendas", "persona")
@@ -116,24 +115,6 @@ def _ensure_level(db: Session, *, store_id: int, product_id: int) -> StockLevel:
         db.add(level)
         db.flush()
     return level
-
-
-def _resolve_person(db: Session, actor: User, data: dict[str, Any]) -> Person:
-    person_id = data.get("person_id")
-    if person_id not in (None, ""):
-        return purchase_service.get_person(db, require_int(data, "person_id", "La persona"))
-    nested = data.get("person")
-    person_data = nested if isinstance(nested, dict) else data
-    document_number = validate_cedula(str(person_data.get("document_number", "")))
-    existing = db.scalars(
-        select(Person).where(
-            Person.document_number == document_number,
-            Person.deleted_at.is_(None),
-        )
-    ).first()
-    if existing is not None:
-        return existing
-    return purchase_service.create_person(db, actor, person_data)
 
 
 def _normalize_items(data: dict[str, Any]) -> list[dict]:
@@ -705,7 +686,9 @@ def create_loan(db: Session, actor: User, data: dict[str, Any]) -> dict:
                 {"destination_store_id": "Elige otra tienda."},
             )
     else:
-        person = _resolve_person(db, actor, data)
+        person = purchase_service.resolve_customer(
+            db, actor, origin_store_id, data, "La persona"
+        )
 
     notes = optional_text(data, "notes", "Las notas", 2000)
     normalized = _normalize_items(data)

@@ -234,6 +234,7 @@ try:
             "last_name": "QA " + TAG,
             "document_number": "9" + "".join(random.choices("0123456789", k=9)),
             "phone": "3000000000",
+            "store_id": store.id,
         },
     )
     purchase = purchase_service.create_used_purchase(

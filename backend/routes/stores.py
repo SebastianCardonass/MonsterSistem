@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, request
 
 from database import get_db
-from services import store_service
+from services import store_reset_service, store_service
 from utils.auth import get_current_user, login_required, roles_required
 from utils.permissions import ensure_store_access
 from utils.responses import ok
@@ -69,3 +69,25 @@ def delete_store(store_id: int):
     store_service.delete_store(db, user, store)
     db.commit()
     return ok({"message": "Tienda eliminada correctamente."})
+
+
+@stores_bp.get("/<int:store_id>/reset-preview")
+@roles_required("superadministrador")
+def reset_store_preview(store_id: int):
+    db = get_db()
+    store = store_service.get_store(db, store_id)
+    return ok(store_reset_service.preview(db, store))
+
+
+@stores_bp.post("/<int:store_id>/reset")
+@roles_required("superadministrador")
+def reset_store(store_id: int):
+    db = get_db()
+    user = get_current_user()
+    store = store_service.get_store(db, store_id)
+    data = get_json_object()
+    result = store_reset_service.reset_store(
+        db, user, store, confirmations=data.get("confirmations")
+    )
+    db.commit()
+    return ok(result)

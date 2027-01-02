@@ -10,12 +10,17 @@
     cart: [],
     buyer: null,
     tradeIn: null,
+    layaway: null,
     tab: 'device',
     query: '',
     page: 1,
     optionsRequest: 0,
     checkoutBusy: false,
+    draftReady: false,
   };
+
+  const DRAFT_KEY = 'monster_sale_draft';
+  const DRAFT_HOURS = 12;
 
   function el(id) {
     return document.getElementById(id);
@@ -306,8 +311,65 @@
     return local.tradeIn ? cents(local.tradeIn.purchase_price) : 0;
   }
 
+  /* Abono de un apartado. Si el apartado se venció o canceló, lo que queda es
+     saldo y solo cubre accesorios que no sean obsequio. */
+  function depositCents() {
+    if (!local.layaway) return 0;
+    if (local.layaway.status === 'activo') return cents(local.layaway.deposit_amount);
+    const accessories = local.cart.reduce(function (sum, row) {
+      return row.kind === 'product' && !isGiftRow(row)
+        ? sum + Math.max(0, lineGrossCents(row) - lineDiscountCents(row))
+        : sum;
+    }, 0);
+    const available = cartSubtotalCents() - cartDiscountCents() - tradeInCents();
+    return Math.max(0, Math.min(cents(local.layaway.credit_balance), accessories, available));
+  }
+
   function chargeableCents() {
-    return Math.max(0, cartSubtotalCents() - cartDiscountCents() - tradeInCents());
+    return Math.max(0, cartSubtotalCents() - cartDiscountCents() - tradeInCents() - depositCents());
+  }
+
+  function renderLayaway() {
+    const notice = el('layaway-notice');
+    const item = local.layaway;
+    notice.hidden = !item;
+    if (!item) return;
+    const active = item.status === 'activo';
+    const person = item.person ? item.person.full_name : 'el cliente';
+    notice.innerHTML = '<span><strong>' + App.escapeHtml((active ? 'Entrega del apartado ' : 'Saldo del apartado ') + item.number) + '</strong><br>' +
+      App.escapeHtml(active
+        ? 'Se descuenta el abono de ' + App.formatMoney(item.deposit_amount) + ' de ' + person + '.'
+        : person + ' tiene ' + App.formatMoney(item.credit_balance) + ' para accesorios. Agrega los que se lleva.') +
+      (active && item.trade_in_value > 0
+        ? '<br>' + App.escapeHtml('Entrega ' + item.trade_in_description + ' por ' + App.formatMoney(item.trade_in_value) + ' (estimado). Regístralo como retoma.')
+        : '') + '</span>';
+  }
+
+  function clearLayaway() {
+    if (!local.layaway) return;
+    local.layaway = null;
+    renderLayaway();
+    window.history.replaceState(null, '', '/ventas');
+  }
+
+  /* /ventas?apartado=ID deja lista la entrega o el uso del saldo. */
+  async function loadLayaway(item) {
+    if (item.status !== 'activo' && !(item.credit_balance > 0)) {
+      window.history.replaceState(null, '', '/ventas');
+      await App.fire({ icon: 'info', title: 'Apartado cerrado', text: 'El apartado ' + item.number + ' no tiene saldo ni equipo por entregar.' });
+      return;
+    }
+    local.layaway = item;
+    local.buyer = item.person;
+    if (item.status === 'activo') {
+      addDevice(Object.assign({}, item.sale_item, { price: item.agreed_price }));
+    } else {
+      selectTab('product');
+    }
+    renderSelectedBuyer();
+    renderLayaway();
+    renderCart();
+    renderResults();
   }
 
   function deviceLinesCents() {
@@ -482,6 +544,9 @@
     const tradeInRow = el('cart-trade-in-row');
     if (tradeInRow) tradeInRow.hidden = tradeIn <= 0;
     setText('cart-trade-in-total', '- ' + App.formatMoney(tradeIn));
+    const deposit = depositCents();
+    el('cart-deposit-row').hidden = deposit <= 0;
+    setText('cart-deposit-total', '- ' + App.formatMoney(fromCents(deposit)));
     setText('cart-total', App.formatMoney(total));
     setText('pos-total', App.formatMoney(total));
     setText('pos-mobile-cart-total', App.formatMoney(total) + ' →');
@@ -564,6 +629,7 @@
   function clearCart(silent) {
     local.cart = [];
     local.tradeIn = null;
+    clearLayaway();
     renderTradeIn();
     const notes = el('cart-notes');
     if (notes) notes.value = '';
@@ -745,8 +811,9 @@
       '  <p class="small muted">' + App.escapeHtml(buyer.document_type + ' ' + buyer.document_number) +
         (buyer.phone ? ' · ' + App.escapeHtml(buyer.phone) : '') + '</p>',
       '</div>',
-      '<button class="btn btn-ghost btn-sm" type="button" id="btn-change-buyer">Cambiar</button>',
+      local.layaway ? '' : '<button class="btn btn-ghost btn-sm" type="button" id="btn-change-buyer">Cambiar</button>',
     ].join('');
+    if (local.layaway) return;
     el('btn-change-buyer').addEventListener('click', function () {
       local.buyer = null;
       renderSelectedBuyer();
@@ -775,7 +842,7 @@
     const term = (el('buyer-search').value || '').trim();
     try {
       const people = await App.api(
-        '/api/people?limit=20' + (term ? '&search=' + encodeURIComponent(term) : '')
+        '/api/people?limit=20&store_id=' + (storeId() || '') + (term ? '&search=' + encodeURIComponent(term) : '')
       );
       renderBuyerResults(people);
     } catch (error) {
@@ -784,7 +851,7 @@
   }
 
   function newBuyerForm() {
-    App.fire({
+    App.formFire({
       title: 'Registrar cliente',
       width: 640,
       html: [
@@ -851,12 +918,12 @@
           address: (el('buyer-address').value || '').trim(),
         };
       },
+    }, function (value) {
+      return App.api('/api/people', { method: 'POST', body: Object.assign({ store_id: storeId() }, value) });
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading('Registrando cliente…');
       try {
-        const person = await App.api('/api/people', { method: 'POST', body: result.value });
-        App.closeLoading();
+        const person = result.saved;
         local.buyer = person;
         renderSelectedBuyer();
         el('buyer-results').innerHTML = '';
@@ -1198,6 +1265,8 @@
   }
 
   function openTradeInModal(existingItem) {
+    const estimate = !existingItem && local.layaway && local.layaway.status === 'activo'
+      ? local.layaway.trade_in_value : 0;
     const cats = serializedCategories();
     if (!cats.length) {
       App.fire({
@@ -1327,6 +1396,7 @@
       focusConfirm: false,
       didOpen: function (modal) {
         bindTradeInModal(modal, existingItem);
+        if (estimate) setTradeInField(modal, 'purchase_price', estimate);
       },
       preConfirm: function () {
         return validateAndCollectTradeIn(window.Swal.getHtmlContainer());
@@ -1512,6 +1582,25 @@
       });
       return;
     }
+    if (local.layaway && local.layaway.status === 'activo') {
+      const inCart = local.cart.some(function (row) {
+        return row.key === itemKey('device', local.layaway.device_id);
+      });
+      const due = subtotalCents - discountCents - tradeCents;
+      if (!inCart || depositCents() > due) {
+        await App.fire({
+          icon: 'warning',
+          title: 'Revisa el apartado',
+          text: inCart
+            ? 'El abono de ' + App.formatMoney(local.layaway.deposit_amount) + ' supera lo que falta por pagar (' + App.formatMoney(fromCents(due)) + ').'
+            : 'La venta debe incluir el equipo apartado.',
+        });
+        return;
+      }
+    } else if (local.layaway && !depositCents()) {
+      await App.fire({ icon: 'warning', title: 'Agrega un accesorio', text: 'El saldo del apartado solo se puede usar en accesorios.' });
+      return;
+    }
     const totalCents = cartTotalCents();
     const payment = buildPayment(totalCents);
     if (payment.error) {
@@ -1529,6 +1618,7 @@
     };
     if (payment.breakdown) body.payment_breakdown = payment.breakdown;
     if (local.tradeIn) body.trade_in = local.tradeIn;
+    if (local.layaway) body.layaway_id = local.layaway.id;
 
     local.checkoutBusy = true;
     App.loading('Registrando venta…');
@@ -1538,6 +1628,9 @@
       local.checkoutBusy = false;
       local.buyer = null;
       local.tradeIn = null;
+      local.layaway = null;
+      renderLayaway();
+      window.history.replaceState(null, '', '/ventas');
       renderSelectedBuyer();
       renderTradeIn();
       clearCart(true);
@@ -1570,9 +1663,87 @@
       }
     } catch (error) {
       local.checkoutBusy = false;
+      if (error.status !== 401) error.message = App.saveErrorMessage(error);
       await App.showError(error);
     } finally {
       if (local.checkoutBusy) local.checkoutBusy = false;
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // Venta sin terminar: se guarda en esta pestaña al salir de la página y se
+  // recupera al volver (recarga, actualización de la app o sesión vencida).
+  // -----------------------------------------------------------------------
+  function saveDraft() {
+    if (!local.draftReady) return;
+    try {
+      const empty = !local.cart.length && !local.tradeIn && !local.buyer;
+      if (empty || App.state.loggedOut) {
+        window.sessionStorage.removeItem(DRAFT_KEY);
+        return;
+      }
+      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+        userId: local.userId,
+        storeId: storeId(),
+        layawayId: local.layaway ? local.layaway.id : null,
+        savedAt: Date.now(),
+        checkoutBusy: local.checkoutBusy,
+        cart: local.cart,
+        buyer: local.buyer,
+        tradeIn: local.tradeIn,
+        talonario: el('cart-talonario').value,
+        notes: el('cart-notes').value,
+        payment: el('cart-payment').value,
+        cash: el('mixed-cash').value,
+        card: el('mixed-card').value,
+        transfers: transferInputs().map(function (input) { return input.value; }),
+      }));
+    } catch (error) {
+      /* Sin sessionStorage la venta vive solo en la página. */
+    }
+  }
+
+  function restoreDraft() {
+    let draft = null;
+    try {
+      draft = JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) || 'null');
+      window.sessionStorage.removeItem(DRAFT_KEY);
+    } catch (error) {
+      draft = null;
+    }
+    local.draftReady = true;
+    if (!draft || draft.userId !== local.userId || draft.storeId !== storeId() ||
+        draft.layawayId !== (local.layaway ? local.layaway.id : null) ||
+        Date.now() - draft.savedAt > DRAFT_HOURS * 3600000) return;
+
+    local.cart = draft.cart;
+    local.tradeIn = draft.tradeIn;
+    if (!local.layaway) local.buyer = draft.buyer;
+    el('cart-talonario').value = draft.talonario;
+    el('cart-notes').value = draft.notes;
+    el('cart-payment').value = draft.payment;
+    resetMixed();
+    el('mixed-cash').value = draft.cash;
+    el('mixed-card').value = draft.card;
+    draft.transfers.forEach(function (value, index) {
+      const input = transferInputs()[index] || addTransferRow(0);
+      input.value = value;
+    });
+    renderSelectedBuyer();
+    renderTradeIn();
+    renderCart();
+    renderResults();
+    updatePaymentPanel();
+    updateMixedSummary();
+    if (draft.checkoutBusy) {
+      App.fire({
+        icon: 'warning',
+        title: 'Revisa la última venta',
+        text: 'La página se cerró mientras se registraba. Mira en el historial de ventas si quedó guardada antes de cobrarla otra vez.',
+        confirmButtonText: 'Entendido',
+      });
+    } else {
+      App.toast('Recuperamos la venta que tenías sin terminar.', 'info');
     }
   }
 
@@ -1766,7 +1937,7 @@
     }
 
     el('btn-clear-cart').addEventListener('click', function () {
-      if (!local.cart.length) return;
+      if (!local.cart.length && !local.layaway) return;
       App.confirm({
         title: '¿Limpiar la venta?',
         text: 'Se quitarán los ítems y el cliente seleccionado.',
@@ -1812,6 +1983,12 @@
   async function onStoreChange() {
     local.cart = [];
     local.tradeIn = null;
+    // Los clientes son de cada tienda: el elegido no sirve en la otra.
+    local.buyer = null;
+    if (local.layaway) clearLayaway();
+    renderSelectedBuyer();
+    el('buyer-results').innerHTML = '';
+    el('buyer-search').value = '';
     local.query = '';
     local.products = [];
     local.devices = [];
@@ -1824,15 +2001,22 @@
   }
 
   document.addEventListener('monster:before-store-switch', function (event) {
-    if (local.cart.length || local.tradeIn) event.preventDefault();
+    if (local.cart.length || local.tradeIn || local.layaway) event.preventDefault();
   });
 
   async function boot() {
     const session = await App.initShell();
     if (!session) return;
     if (!(await App.guard('sales'))) return;
+    local.userId = session.user.id;
 
+    let layaway = null;
+    const layawayId = new URLSearchParams(window.location.search).get('apartado');
     try {
+      if (/^\d+$/.test(layawayId || '')) {
+        layaway = await App.api('/api/layaways/' + layawayId);
+        App.setStoreId(layaway.store_id);
+      }
       await App.initStorePicker('page-store', function () {
         onStoreChange().catch(App.showError);
       }, { allowAll: false });
@@ -1844,12 +2028,22 @@
         el('pos-results').innerHTML = '<p class="result-empty">No hay una tienda activa disponible para vender. Revisa las tiendas.</p>';
         return;
       }
+      if (!layaway) restoreDraft();
       await Promise.all([loadCategories(), loadCashStatus(), loadOptions()]);
+      if (layaway) {
+        await loadLayaway(layaway);
+        restoreDraft();
+      }
       App.focusScanner('#pos-scan');
     } catch (error) {
       await App.showError(error);
     }
   }
 
+  window.addEventListener('pagehide', saveDraft);
+  // En el celular la app puede cerrarse en segundo plano sin avisar.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') saveDraft();
+  });
   document.addEventListener('DOMContentLoaded', boot);
 })(window, document);

@@ -837,7 +837,7 @@ def _equipment_stock_cost(db: Session, store_id: int) -> Decimal:
         .where(
             Device.store_id == store_id,
             Device.deleted_at.is_(None),
-            Device.status == "en_stock",
+            Device.status.in_(("en_stock", "apartado")),
             func.coalesce(Device.debt_pending, False).is_(False),
             ~has_active_debt,
         )
@@ -860,7 +860,11 @@ def _used_purchases_total(db: Session, store_id: int, since: Optional[datetime] 
 
 
 def _warranty_maintenance_costs(db: Session, store_id: int, since: Optional[datetime] = None) -> Decimal:
-    """Costos de reparación de órdenes devueltas por garantía."""
+    """Arreglos pagados con el plante.
+
+    Las órdenes con origen "plante" cuentan siempre y las pagadas con la caja del
+    día nunca. Las anteriores a esa opción solo cuentan si fueron por garantía.
+    """
     has_claim = (
         select(1)
         .where(WarrantyClaim.device_id == MaintenanceOrder.device_id)
@@ -871,28 +875,46 @@ def _warranty_maintenance_costs(db: Session, store_id: int, since: Optional[date
         .where(
             MaintenanceOrder.store_id == store_id,
             MaintenanceOrder.status == "devuelto",
-            (MaintenanceOrder.warranty_intake.is_(True) | has_claim),
+            (MaintenanceOrder.cost_source == "plante")
+            | (
+                MaintenanceOrder.cost_source.is_(None)
+                & (MaintenanceOrder.warranty_intake.is_(True) | has_claim)
+            ),
         )
     )
     if since is not None:
         stmt = stmt.where(
             func.coalesce(MaintenanceOrder.returned_at, MaintenanceOrder.created_at) >= since
         )
-    return _money(db.execute(stmt).scalar_one())
+    # Arreglos que el local asumió desde el reclamo, sin orden de mantenimiento.
+    claims = select(func.coalesce(func.sum(WarrantyClaim.local_cost), 0)).where(
+        WarrantyClaim.store_id == store_id,
+        WarrantyClaim.deleted_at.is_(None),
+        WarrantyClaim.local_cost_source == "plante",
+    )
+    if since is not None:
+        claims = claims.where(WarrantyClaim.local_cost_at >= since)
+    return _money(db.execute(stmt).scalar_one()) + _money(db.execute(claims).scalar_one())
 
 
 def _direct_device_purchases(db: Session, store_id: int, since: Optional[datetime] = None) -> Decimal:
-    """Costos de compra de dispositivos ingresados al inventario (no compras de usados)."""
+    """Costos de compra de dispositivos ingresados al inventario.
+
+    No cuenta las compras de usados, el inventario montado sin gasto ni los
+    arreglos (repair_cost), que se descuentan aparte según de dónde se pagaron.
+    Un equipo borrado deja de contar, salvo que se haya perdido de verdad.
+    """
     in_purchase = (
         select(1)
         .where(PurchaseItem.device_id == Device.id)
         .exists()
     )
     stmt = (
-        select(func.coalesce(func.sum(Device.purchase_price), 0))
+        select(func.coalesce(func.sum(func.greatest(Device.purchase_price - Device.repair_cost, 0)), 0))
         .where(
             Device.store_id == store_id,
-            Device.deleted_at.is_(None),
+            Device.deleted_at.is_(None) | Device.delete_keeps_expense.is_(True),
+            Device.skip_expense.is_(False),
             ~in_purchase,
         )
     )

@@ -403,6 +403,7 @@ def _totals_block(sale: dict, styles: dict) -> Table:
         rows.append(("OBSEQUIOS", "Cortesía ($ 0)"))
     pending = float(sale.get("debt_pending_total") or 0)
     trade_in = float(sale.get("trade_in_total") or 0)
+    deposit = float(sale.get("deposit_total") or 0)
     data = [
         [
             Paragraph(_text(label), styles["total-label"]),
@@ -426,6 +427,13 @@ def _totals_block(sale: dict, styles: dict) -> Table:
                 Paragraph(_text("-" + _money(trade_in)), styles["total-value"]),
             ]
         )
+    if deposit > 0:
+        data.append(
+            [
+                Paragraph(_text("ABONO DE APARTADO"), styles["total-label"]),
+                Paragraph(_text("-" + _money(deposit)), styles["total-value"]),
+            ]
+        )
     if pending > 0:
         data.append(
             [
@@ -433,8 +441,8 @@ def _totals_block(sale: dict, styles: dict) -> Table:
                 Paragraph(_text("-" + _money(pending)), styles["total-value"]),
             ]
         )
-    if trade_in > 0 or pending > 0:
-        payable = float(sale.get("total") or 0) - pending - trade_in
+    if trade_in > 0 or pending > 0 or deposit > 0:
+        payable = float(sale.get("total") or 0) - pending - trade_in - deposit
         data.append(
             [
                 Paragraph(_text("TOTAL A PAGAR"), styles["total-label"]),

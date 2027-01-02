@@ -21,6 +21,8 @@
     alertsHandler: null,
     storeId: null,
     stores: [],
+    openForm: null,
+    loggedOut: false,
   };
 
   const ACTIVE_STORE_STORAGE = 'monster_active_store';
@@ -106,7 +108,7 @@
     return { 'X-Store-Id': String(user.store_id) };
   }
 
-  async function api(path, options) {
+  async function request(path, options) {
     const opts = options || {};
     const method = (opts.method || 'GET').toUpperCase();
     const headers = Object.assign({ Accept: 'application/json' }, storeHeaders(), opts.headers || {});
@@ -176,6 +178,129 @@
     }
 
     return payload ? payload.data : null;
+  }
+
+  /* Con la sesión vencida el servidor responde 401, o 403 si también venció la
+     cookie CSRF. En los dos casos rechaza antes de guardar: se puede repetir. */
+  function isSessionError(error) {
+    return !!error && (error.status === 401 ||
+      (error.status === 403 && /token de seguridad/i.test(error.message)));
+  }
+
+  /* Si la sesión vence, pide la contraseña encima de la página y repite la
+     solicitud: así no se pierde el carrito ni lo escrito en un formulario.
+     `background: true` es para consultas automáticas: fallan en silencio. */
+  async function api(path, options) {
+    try {
+      return await request(path, options);
+    } catch (error) {
+      const automatic = options && options.background;
+      if (!state.user || automatic || path.indexOf('/api/auth/') === 0 || !isSessionError(error)) throw error;
+      if (!(await recoverSession())) throw error;
+      return request(path, options);
+    }
+  }
+
+  let recoverPromise = null;
+
+  function recoverSession() {
+    if (!recoverPromise) {
+      recoverPromise = renewSession().finally(function () {
+        recoverPromise = null;
+      });
+    }
+    return recoverPromise;
+  }
+
+  async function renewSession() {
+    let data = null;
+    try {
+      // Otra pestaña pudo haber iniciado sesión de nuevo.
+      data = await request('/api/auth/me');
+    } catch (error) {
+      if (error.status !== 401) throw error;
+    }
+    const page = state.user;
+    if (!data) {
+      data = await askPassword(page);
+      if (!data) return false;
+      if (data.user.id === page.id && page.store_id && data.user.store_id !== page.store_id) {
+        // Al entrar se vuelve a la tienda principal: se retoma la de la página.
+        setCsrf(data.csrf_token);
+        data = await request('/api/auth/switch-store', { method: 'POST', body: { store_id: page.store_id } });
+      }
+    }
+    if (data.user.id !== page.id) {
+      throw new ApiError('En este navegador entró otra cuenta. Recarga la página para continuar.', 409);
+    }
+    setCsrf(data.csrf_token);
+    return true;
+  }
+
+  /* <dialog> propio y no SweetAlert: abrir otra alerta cerraría el formulario. */
+  function askPassword(user) {
+    const dialog = document.createElement('dialog');
+    if (typeof dialog.showModal !== 'function') return Promise.resolve(null);
+    dialog.setAttribute('aria-labelledby', 'relogin-title');
+    dialog.style.cssText = 'width:min(420px,calc(100vw - 32px));margin:auto;padding:24px;border:0;border-radius:16px;' +
+      'background:var(--surface);color:inherit;box-shadow:0 24px 60px rgba(0,0,0,.35)';
+    dialog.innerHTML = [
+      '<form class="stack">',
+      '  <h2 id="relogin-title">Tu sesión venció</h2>',
+      '  <p class="small muted">Escribe tu contraseña para seguir. Lo que llevas en esta página no se borra.</p>',
+      '  <div class="form-group">',
+      '    <label for="relogin-email">Correo</label>',
+      '    <input type="email" id="relogin-email" autocomplete="username" readonly value="' + escapeHtml(user.email) + '">',
+      '  </div>',
+      '  <div class="form-group">',
+      '    <label for="relogin-password">Contraseña</label>',
+      '    <input type="password" id="relogin-password" autocomplete="current-password" maxlength="200" required>',
+      '  </div>',
+      '  <p class="small text-danger" role="alert" hidden></p>',
+      '  <div class="row-between">',
+      '    <button class="btn btn-ghost" type="button">Salir</button>',
+      '    <button class="btn btn-primary" type="submit">Continuar</button>',
+      '  </div>',
+      '</form>',
+    ].join('');
+    document.body.appendChild(dialog);
+    const password = dialog.querySelector('#relogin-password');
+    const message = dialog.querySelector('[role="alert"]');
+    const submit = dialog.querySelector('[type="submit"]');
+
+    return new Promise(function (resolve) {
+      function finish(data) {
+        dialog.close();
+        dialog.remove();
+        resolve(data);
+      }
+      dialog.addEventListener('cancel', function (event) { event.preventDefault(); });
+      // SweetAlert escucha el teclado en window y se llevaría el foco.
+      dialog.addEventListener('keydown', function (event) { event.stopPropagation(); });
+      dialog.querySelector('[type="button"]').addEventListener('click', function () {
+        finish(null);
+        state.user = null;
+        window.location.replace('/login');
+      });
+      dialog.querySelector('form').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        submit.disabled = true;
+        message.hidden = true;
+        try {
+          finish(await request('/api/auth/login', {
+            method: 'POST',
+            body: { email: user.email, password: password.value },
+          }));
+        } catch (error) {
+          message.textContent = error.message;
+          message.hidden = false;
+          submit.disabled = false;
+          password.select();
+        }
+      });
+      dialog.showModal();
+      password.focus();
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -601,6 +726,7 @@
   function deviceStatusLabel(status) {
     const labels = {
       en_stock: 'En stock',
+      apartado: 'Apartado',
       en_servicio: 'En servicio',
       prestado: 'Prestado',
       vendido: 'Vendido',
@@ -756,6 +882,7 @@
     } catch (e) {
       /* noop */
     }
+    state.loggedOut = true;
     window.location.replace('/login');
   }
 
@@ -764,13 +891,79 @@
   // -----------------------------------------------------------------------
   function fire(options) {
     if (window.Swal && typeof window.Swal.fire === 'function') {
-      return window.Swal.fire(options);
+      const shown = window.Swal.fire(options);
+      if (!options || !(options.preConfirm || options.inputValidator)) return shown;
+      state.openForm = shown;
+      return shown.finally(function () {
+        if (state.openForm === shown) state.openForm = null;
+      });
     }
     if (options && options.text) window.alert(options.text);
     return Promise.resolve({ isConfirmed: true });
   }
 
+  function hasOpenForm() {
+    return !!state.openForm;
+  }
+
+  /* Si se cortó la conexión no se sabe si el servidor alcanzó a guardar. */
+  function saveErrorMessage(error) {
+    const message = (error && error.message) || 'Ocurrió un error inesperado.';
+    return error && [0, 502, 504].includes(error.status)
+      ? message + ' Antes de intentarlo otra vez, revisa si alcanzó a quedar guardado.'
+      : message;
+  }
+
+  /* Formulario en ventana que guarda sin cerrarse. `submit(valor)` envía los
+     datos; si falla, el error sale dentro de la ventana y lo escrito se
+     conserva. La respuesta del servidor queda en `result.saved`. */
+  function formFire(options, submit) {
+    const validate = options.preConfirm;
+    let saved;
+    function idle() {
+      return !window.Swal.isLoading();
+    }
+    return fire(Object.assign({}, options, {
+      showLoaderOnConfirm: true,
+      allowOutsideClick: idle,
+      allowEscapeKey: idle,
+      preConfirm: async function (input) {
+        let value = input;
+        if (validate) {
+          const checked = await validate(input);
+          if (checked === false) return false;
+          if (checked !== undefined) value = checked;
+        }
+        try {
+          saved = await submit(value);
+        } catch (error) {
+          window.Swal.showValidationMessage(escapeHtml(saveErrorMessage(error)));
+          const box = window.Swal.getValidationMessage();
+          if (box) box.scrollIntoView({ block: 'nearest' });
+          return false;
+        }
+        return value;
+      },
+    })).then(function (result) {
+      if (result) result.saved = saved;
+      return result;
+    });
+  }
+
+  /* Aviso suelto: una alerta de SweetAlert cerraría el formulario abierto. */
+  function notice(message) {
+    const node = document.createElement('div');
+    node.setAttribute('role', 'status');
+    node.textContent = message;
+    node.style.cssText = 'position:fixed;z-index:1100;top:16px;right:16px;max-width:min(360px,calc(100vw - 32px));' +
+      'padding:12px 16px;border-radius:12px;background:#18181a;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.3)';
+    document.body.appendChild(node);
+    window.setTimeout(function () { node.remove(); }, 5000);
+    return Promise.resolve();
+  }
+
   function toast(message, icon) {
+    if (hasOpenForm()) return notice(message);
     if (window.Swal && typeof window.Swal.mixin === 'function') {
       const Toast = window.Swal.mixin({
         toast: true,
@@ -823,10 +1016,21 @@
 
   async function showError(error) {
     if (error && error.status === 401) {
-      window.location.replace('/login');
+      let recovered = false;
+      try {
+        recovered = !!state.user && await recoverSession();
+      } catch (failure) {
+        return showError(failure);
+      }
+      if (!recovered) window.location.replace('/login');
+      else toast('Sesión renovada. Intenta de nuevo.', 'info');
       return;
     }
     const message = (error && error.message) || 'Ocurrió un error inesperado.';
+    if (hasOpenForm()) {
+      await notice(message);
+      return;
+    }
     await fire({
       icon: 'error',
       title: 'No se pudo completar',
@@ -1045,6 +1249,9 @@
     guard: guard,
     logout: logout,
     fire: fire,
+    formFire: formFire,
+    hasOpenForm: hasOpenForm,
+    saveErrorMessage: saveErrorMessage,
     toast: toast,
     confirm: confirmAction,
     loading: loading,

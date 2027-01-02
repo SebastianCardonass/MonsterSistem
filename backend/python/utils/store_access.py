@@ -13,6 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from models import Store, User, UserStore
+from utils.errors import ApiError
 
 
 def extra_store_ids(db: Session, user: User) -> list[int]:
@@ -56,19 +57,25 @@ def activate_store(db: Session, user: User, store_id: Optional[int]) -> bool:
     return True
 
 
-def each_store(db: Session, user: User) -> Iterator[Optional[Store]]:
+def each_store(
+    db: Session, user: User, only: Optional[int] = None
+) -> Iterator[Optional[Store]]:
     """Repite una consulta en cada tienda del administrador (bots).
 
     Con una sola tienda, o para el superadministrador, da una única vuelta sin
-    cambiar nada.
+    cambiar nada. `only` limita la consulta a una de sus tiendas.
     """
     stores = assigned_stores(db, user) if user.role == "administrador" else []
+    if only is not None and only not in {store.id for store in stores}:
+        raise ApiError("Ya no tienes acceso a ese local.", 403)
     if len(stores) < 2:
         yield None
         return
     previous = user._active_store_id
     try:
         for store in stores:
+            if only is not None and store.id != only:
+                continue
             user._active_store_id = store.id
             yield store
     finally:

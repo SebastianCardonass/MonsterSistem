@@ -439,7 +439,9 @@
     }).catch(function (error) {
       close();
       var errText = 'No se pudo acceder a la cámara. Por favor autoriza los permisos de cámara en tu celular o navegador.';
-      if (window.App && App.fire) {
+      if (window.App && App.hasOpenForm && App.hasOpenForm()) {
+        App.toast(errText, 'warning');
+      } else if (window.App && App.fire) {
         App.fire({
           icon: 'warning',
           title: 'Permiso de cámara requerido',

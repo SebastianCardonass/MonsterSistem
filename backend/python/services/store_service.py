@@ -162,6 +162,11 @@ def update_store(db: Session, actor: User, store: Store, data: dict[str, Any]) -
     if "is_active" in data:
         store.is_active = parse_bool(data.get("is_active"), default=store.is_active)
 
+    if "inventory_without_expense" in data:
+        store.inventory_without_expense = parse_bool(
+            data.get("inventory_without_expense"), default=store.inventory_without_expense
+        )
+
     log_audit(
         db,
         user=actor,
@@ -169,7 +174,9 @@ def update_store(db: Session, actor: User, store: Store, data: dict[str, Any]) -
         entity_type="store",
         entity_id=store.id,
         store_id=store.id,
-        details={key: str(value) for key, value in data.items() if key in {"name", "address", "phone", "email", "is_active"}},
+        details={key: str(value) for key, value in data.items() if key in {
+            "name", "address", "phone", "email", "is_active", "inventory_without_expense",
+        }},
     )
     return store
 

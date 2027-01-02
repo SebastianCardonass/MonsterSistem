@@ -62,8 +62,12 @@ def _sale_payable(sale: Sale) -> Decimal:
 
 
 def _sale_received(sale: Sale) -> Decimal:
-    """Dinero que entró: la retoma es un equipo recibido, no un medio de pago."""
-    return _sale_payable(sale) - Decimal(str(sale.trade_in_total or 0))
+    """Dinero que entró hoy: sin la retoma ni el abono que ya se recibió al apartar."""
+    return (
+        _sale_payable(sale)
+        - Decimal(str(sale.trade_in_total or 0))
+        - Decimal(str(sale.deposit_total or 0))
+    )
 
 
 def _transfer_portion(breakdown: dict) -> Decimal:
@@ -119,6 +123,9 @@ def _sales_summary(db: Session, store: Store, business_date: date) -> dict:
     trade_in_total = sum(
         (Decimal(str(sale.trade_in_total or 0)) for sale in sales), Decimal("0.00")
     )
+    deposit_total = sum(
+        (Decimal(str(sale.deposit_total or 0)) for sale in sales), Decimal("0.00")
+    )
     gift_total = sum((Decimal(str(sale.gift_total or 0)) for sale in sales), Decimal("0.00"))
     debt_pending_total = sum(
         (Decimal(str(sale.debt_pending_total or 0)) for sale in sales), Decimal("0.00")
@@ -131,6 +138,7 @@ def _sales_summary(db: Session, store: Store, business_date: date) -> dict:
         "card": card,
         "mixed": mixed,
         "trade_in_total": trade_in_total,
+        "deposit_total": deposit_total,
         "gift_total": gift_total,
         "debt_pending_total": debt_pending_total,
     }
@@ -213,6 +221,7 @@ def _build_current(db: Session, store: Store, business_date: date) -> dict:
             "card": float(sales["card"]),
             "mixed": float(sales["mixed"]),
             "trade_in_total": float(sales["trade_in_total"]),
+            "deposit_total": float(sales["deposit_total"]),
             "gift_total": float(sales["gift_total"]),
             "debt_pending_total": float(sales["debt_pending_total"]),
         },
@@ -296,6 +305,76 @@ def open_cash(db: Session, actor: User, data: dict[str, Any]) -> dict:
         },
     )
     return _build_current(db, store, business_date)
+
+
+def assert_cash_open(db: Session, store: Store) -> date:
+    """Exige la caja del día abierta y devuelve su fecha."""
+    business_date = _today(db, store)
+    opening = db.scalars(
+        select(CashOpening).where(
+            CashOpening.store_id == store.id,
+            CashOpening.business_date == business_date,
+        )
+    ).first()
+    if opening is None:
+        raise ApiError(
+            "La caja del día no está abierta. Registra primero la apertura.",
+            409,
+            {"cash": "Abre la caja del día."},
+        )
+    closing = db.scalars(
+        select(CashClosing).where(
+            CashClosing.store_id == store.id,
+            CashClosing.business_date == business_date,
+        )
+    ).first()
+    if closing is not None and closing.status == "cerrada":
+        raise ApiError(
+            "La caja del día ya está cerrada. Reábrela antes de registrar movimientos.",
+            409,
+            {"cash": "La caja está cerrada."},
+        )
+    return business_date
+
+
+def add_movements(
+    db: Session,
+    actor: User,
+    store: Store,
+    *,
+    movement_type: str,
+    concept: str,
+    method: str,
+    breakdown: Optional[dict],
+    total: Decimal,
+    reference_type: str,
+    reference_id: int,
+) -> list[CashMovement]:
+    """Un movimiento por medio de pago. Solo el efectivo cambia el esperado de caja."""
+    business_date = assert_cash_open(db, store)
+    parts = (
+        [(key, Decimal(str(value or 0))) for key, value in (breakdown or {}).items()]
+        if method == "mixto"
+        else [(method, total)]
+    )
+    rows = [
+        CashMovement(
+            store_id=store.id,
+            user_id=actor.id,
+            business_date=business_date,
+            movement_type=movement_type,
+            concept=concept[:200],
+            amount=amount,
+            payment_method="transferencia" if str(key).startswith("transferencia") else key,
+            reference_type=reference_type,
+            reference_id=reference_id,
+        )
+        for key, amount in parts
+        if amount > 0
+    ]
+    db.add_all(rows)
+    db.flush()
+    return rows
 
 
 def create_movement(db: Session, actor: User, data: dict[str, Any]) -> dict:

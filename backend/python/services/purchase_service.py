@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Optional
 import re
 
-from sqlalchemy import Date, func, or_, select
+from sqlalchemy import Date, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from models import (
@@ -72,16 +72,45 @@ def _parse_screen(value: Any) -> Optional[Decimal]:
 
 # ---------------------------------------------------------------------------
 # Personas
+#
+# Cada cliente pertenece a una tienda (people.store_id): la misma cédula puede
+# estar en varias tiendas y son fichas distintas. Los proveedores guardados no
+# tienen tienda y los ven todas.
 # ---------------------------------------------------------------------------
+def _shared_supplier():
+    return and_(Person.store_id.is_(None), Person.is_supplier.is_(True))
+
+
+def visible_in_store(store_id: int):
+    """Condición SQL: clientes de la tienda y proveedores compartidos."""
+    return or_(Person.store_id == store_id, _shared_supplier())
+
+
 def list_people(
     db: Session,
+    actor: User,
     *,
+    store_id: Optional[int] = None,
     search: Optional[str] = None,
     limit: int = 100,
     is_supplier: Optional[bool] = None,
     is_customer: Optional[bool] = None,
 ) -> list[Person]:
+    scope_store = resolve_store_for_actor(db, actor, store_id)
     stmt = select(Person).where(Person.deleted_at.is_(None))
+    if scope_store is not None:
+        stmt = stmt.where(visible_in_store(scope_store))
+        if not is_supplier:
+            # Un proveedor que también es cliente aquí sale una sola vez.
+            own_documents = select(Person.document_number).where(
+                Person.store_id == scope_store, Person.deleted_at.is_(None)
+            )
+            stmt = stmt.where(
+                or_(
+                    Person.store_id.is_not(None),
+                    Person.document_number.not_in(own_documents),
+                )
+            )
     if is_supplier is not None:
         stmt = stmt.where(Person.is_supplier == is_supplier)
     if is_customer is not None:
@@ -111,20 +140,100 @@ def get_person(db: Session, person_id: int) -> Person:
     return person
 
 
+def get_person_for_actor(db: Session, actor: User, person_id: int) -> Person:
+    """Ficha que el usuario puede abrir: de su tienda o proveedor compartido."""
+    person = get_person(db, person_id)
+    if actor.role != "superadministrador":
+        shared = person.store_id is None and person.is_supplier
+        if not shared and person.store_id != actor.store_id:
+            raise ApiError("La persona no existe.", 404)
+    return person
+
+
+def person_in_store(db: Session, person_id: int, store_id: int) -> Person:
+    """La persona, si es de la tienda o es un proveedor compartido."""
+    person = get_person(db, person_id)
+    shared = person.store_id is None and person.is_supplier
+    if not shared and person.store_id != store_id:
+        raise ApiError(
+            "Ese cliente está registrado en otra tienda. Regístralo en esta tienda.",
+            422,
+            {"person_id": "El cliente es de otra tienda."},
+        )
+    return person
+
+
+def _own_person(db: Session, store_id: int, document_number: str) -> Optional[Person]:
+    return db.scalars(
+        select(Person).where(
+            Person.document_number == document_number,
+            Person.store_id == store_id,
+            Person.deleted_at.is_(None),
+        )
+    ).first()
+
+
+def _as_customer(db: Session, actor: User, store_id: int, person: Person) -> Person:
+    """Ficha de cliente propia de la tienda a partir de un proveedor compartido."""
+    if person.store_id is not None:
+        return person
+    own = _own_person(db, store_id, person.document_number)
+    if own is not None:
+        return own
+    return _add_person(
+        db,
+        actor,
+        store_id,
+        {
+            "document_type": person.document_type,
+            "document_number": person.document_number,
+            "first_name": person.first_name,
+            "last_name": person.last_name,
+            "email": person.email,
+            "phone": person.phone,
+            "address": person.address,
+            "is_supplier": False,
+            "is_customer": True,
+        },
+    )
+
+
+def resolve_customer(
+    db: Session, actor: User, store_id: int, data: dict[str, Any], label: str = "El cliente"
+) -> Person:
+    """Cliente de la tienda por id o por documento; si es nuevo, lo registra en ella."""
+    if data.get("person_id") not in (None, ""):
+        person = person_in_store(db, require_int(data, "person_id", label), store_id)
+        return _as_customer(db, actor, store_id, person)
+
+    nested = data.get("person")
+    person_data = dict(nested if isinstance(nested, dict) else data)
+    document_number = validate_cedula(str(person_data.get("document_number", "")))
+    existing = _own_person(db, store_id, document_number)
+    if existing is not None:
+        return existing
+    person_data.update(store_id=store_id, is_supplier=False, is_customer=True)
+    return create_person(db, actor, person_data)
+
+
 def _assert_unique_document(
     db: Session,
     document_number: str,
+    store_id: Optional[int],
     exclude_id: Optional[int] = None,
 ) -> None:
     stmt = select(Person.id).where(
         Person.document_number == document_number,
+        Person.store_id.is_(None) if store_id is None else Person.store_id == store_id,
         Person.deleted_at.is_(None),
     )
     if exclude_id:
         stmt = stmt.where(Person.id != exclude_id)
     if db.execute(stmt).scalar_one_or_none() is not None:
         raise ApiError(
-            "Ya existe una persona con ese número de documento.",
+            "Ya existe una persona con ese número de documento."
+            if store_id is None
+            else "Esta tienda ya tiene una persona con ese número de documento.",
             409,
             {"document_number": "Documento ya registrado."},
         )
@@ -180,8 +289,17 @@ def _person_fields(db: Session, data: dict[str, Any], *, partial: bool = False) 
 
 def create_person(db: Session, actor: User, data: dict[str, Any]) -> Person:
     fields = _person_fields(db, data)
-    _assert_unique_document(db, fields["document_number"])
-    person = Person(**fields)
+    store_id = None
+    if not fields["is_supplier"]:
+        store_id = resolve_store_for_actor(db, actor, data.get("store_id"), required=True)
+    return _add_person(db, actor, store_id, fields)
+
+
+def _add_person(
+    db: Session, actor: User, store_id: Optional[int], fields: dict[str, Any]
+) -> Person:
+    _assert_unique_document(db, fields["document_number"], store_id)
+    person = Person(store_id=store_id, **fields)
     db.add(person)
     db.flush()
     log_audit(
@@ -190,6 +308,7 @@ def create_person(db: Session, actor: User, data: dict[str, Any]) -> Person:
         action="create_person",
         entity_type="person",
         entity_id=person.id,
+        store_id=store_id,
         details={"document_number": person.document_number},
     )
     return person
@@ -198,7 +317,9 @@ def create_person(db: Session, actor: User, data: dict[str, Any]) -> Person:
 def update_person(db: Session, actor: User, person: Person, data: dict[str, Any]) -> Person:
     fields = _person_fields(db, data, partial=True)
     if "document_number" in fields:
-        _assert_unique_document(db, fields["document_number"], exclude_id=person.id)
+        _assert_unique_document(
+            db, fields["document_number"], person.store_id, exclude_id=person.id
+        )
     for key, value in fields.items():
         setattr(person, key, value)
     log_audit(
@@ -236,23 +357,23 @@ def delete_person(db: Session, actor: User, person: Person) -> None:
     )
 
 
-def _resolve_person(db: Session, actor: User, data: dict[str, Any]) -> Person:
-    person_id = data.get("person_id")
-    if person_id not in (None, ""):
-        return get_person(db, require_int(data, "person_id", "La persona"))
-
+def _resolve_seller(db: Session, actor: User, store_id: int, data: dict[str, Any]) -> Person:
+    """Quien vende el usado. Un proveedor compartido se usa tal cual."""
+    if data.get("person_id") not in (None, ""):
+        return person_in_store(db, require_int(data, "person_id", "La persona"), store_id)
     nested = data.get("person")
-    person_data = nested if isinstance(nested, dict) else data
-    document_number = validate_cedula(str(person_data.get("document_number", "")))
-    existing = db.scalars(
+    document = (nested if isinstance(nested, dict) else data).get("document_number")
+    document_number = validate_cedula(str(document or ""))
+    supplier = db.scalars(
         select(Person).where(
+            _shared_supplier(),
             Person.document_number == document_number,
             Person.deleted_at.is_(None),
         )
     ).first()
-    if existing is not None:
-        return existing
-    return create_person(db, actor, person_data)
+    if supplier is not None and _own_person(db, store_id, document_number) is None:
+        return supplier
+    return resolve_customer(db, actor, store_id, data, "La persona")
 
 
 # ---------------------------------------------------------------------------
@@ -323,7 +444,7 @@ def create_used_purchase(db: Session, actor: User, data: dict[str, Any]) -> dict
         active=True,
     )
     store = db.get(Store, store_id)
-    person = _resolve_person(db, actor, data)
+    person = _resolve_seller(db, actor, store_id, data)
     payment_method = validate_choice(
         str(data.get("payment_method", "efectivo")),
         PAYMENT_METHODS,

@@ -15,6 +15,7 @@ from .devices import devices_bp
 from .health import health_bp
 from .inventory import inventory_bp
 from .labels import labels_bp
+from .layaways import layaways_bp
 from .loans import loans_bp
 from .maintenance import maintenance_bp, repair_types_bp, technicians_bp
 from .purchases import people_bp, purchases_bp
@@ -42,6 +43,7 @@ def register_blueprints(app) -> None:
     app.register_blueprint(purchases_bp)
     app.register_blueprint(labels_bp)
     app.register_blueprint(sales_bp)
+    app.register_blueprint(layaways_bp)
     app.register_blueprint(maintenance_bp)
     app.register_blueprint(technicians_bp)
     app.register_blueprint(repair_types_bp)

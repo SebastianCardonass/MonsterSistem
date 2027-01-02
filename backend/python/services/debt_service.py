@@ -20,6 +20,7 @@ from models import (
     Store,
     User,
 )
+from services import purchase_service
 from services.catalog_service import get_product
 from services.device_identity import serial_label
 from services.store_service import resolve_store_for_actor
@@ -70,14 +71,14 @@ def _assert_access(actor: User, debt: Debt) -> None:
         raise ApiError("No tienes acceso a esta deuda.", 403)
 
 
-def _creditor_fields(db: Session, data: dict[str, Any]) -> tuple[Optional[int], str]:
+def _creditor_fields(
+    db: Session, data: dict[str, Any], store_id: int
+) -> tuple[Optional[int], str]:
     person_id = parse_optional_int(
         data.get("creditor_person_id"), "creditor_person_id", 1
     )
     if person_id:
-        person = db.get(Person, person_id)
-        if person is None or person.deleted_at is not None:
-            raise ApiError("La persona acreedora no existe.", 404)
+        person = purchase_service.person_in_store(db, person_id, int(store_id))
         return person.id, f"{person.first_name} {person.last_name}".strip()
 
     name = optional_text(data, "creditor_name", "El acreedor", 150)
@@ -347,11 +348,12 @@ def define_device_debt(
             422,
             {"debt_amount": "Máximo: " + f"{purchase_price:,.0f}".replace(",", ".") + "."},
         )
-    creditor_person_id, creditor_name = _creditor_fields(db, data)
+    creditor_person_id, creditor_name = _creditor_fields(db, data, device.store_id)
     due_date = _parse_date(data.get("due_date"))
     notes = optional_text(data, "notes", "Las notas", 2000)
 
     device.purchase_price = purchase_price
+    device.repair_cost = 0
     device.debt_pending = False
     if creditor_person_id:
         device.supplier_id = creditor_person_id
@@ -642,7 +644,11 @@ def get_debts_by_supplier(
 
     person_ids = list(debt_by_person.keys())
     if include_all_people:
-        cond = or_(Person.is_supplier.is_(True), Person.id.in_(person_ids)) if person_ids else Person.is_supplier.is_(True)
+        cond = Person.is_supplier.is_(True)
+        if scope_store is not None:
+            cond = and_(cond, purchase_service.visible_in_store(scope_store))
+        if person_ids:
+            cond = or_(cond, Person.id.in_(person_ids))
         all_people = list(
             db.scalars(
                 select(Person)
@@ -704,7 +710,7 @@ def get_debt(db: Session, actor: User, debt_id: int) -> dict:
 
 def create_debt(db: Session, actor: User, data: dict[str, Any]) -> dict:
     store_id, device, product, description = _target_fields(db, actor, data)
-    creditor_person_id, creditor_name = _creditor_fields(db, data)
+    creditor_person_id, creditor_name = _creditor_fields(db, data, store_id)
     total_amount = to_money(
         data.get("total_amount"),
         "El monto total de la deuda",
@@ -796,7 +802,7 @@ def update_debt(
     _assert_access(actor, debt)
 
     if "creditor_person_id" in data or "creditor_name" in data:
-        person_id, name = _creditor_fields(db, data)
+        person_id, name = _creditor_fields(db, data, debt.store_id)
         debt.creditor_person_id = person_id
         debt.creditor_name = name
     if "description" in data:

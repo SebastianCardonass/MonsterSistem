@@ -185,10 +185,14 @@
         font-size: {% if ticket_width_mm <= 58 %}9.4px{% else %}11px{% endif %};
       }
       .screen-actions { display: none !important; }
+      /* La térmica no imprime todo el rollo: 72 de 80 mm y 48 de 58 mm. En
+         porcentaje, para que sirva aunque el controlador escale la página. */
       .ticket {
-        width: 100%;
+        width: {% if ticket_width_mm <= 58 %}82%{% else %}88%{% endif %};
+        max-width: {% if ticket_width_mm <= 58 %}47.5mm{% else %}70.4mm{% endif %};
         margin: 0;
-        padding: 2mm;
+        padding: 2mm 1mm;
+        font-size: {% if ticket_width_mm <= 58 %}8.8px{% else %}10px{% endif %};
         box-shadow: none;
       }
     }
@@ -263,7 +267,7 @@
 
     <hr class="rule double">
 
-    {% set payable = sale.total - (sale.debt_pending_total or 0) - (sale.trade_in_total or 0) %}
+    {% set payable = sale.total - (sale.debt_pending_total or 0) - (sale.trade_in_total or 0) - (sale.deposit_total or 0) %}
     <div class="totals">
       <div class="total-row"><span>Sub-Total</span><span>{{ sale.subtotal|cop }}</span></div>
       {% if sale.discount and sale.discount > 0 %}
@@ -276,6 +280,9 @@
       {% if sale.trade_in_total and sale.trade_in_total > 0 %}
       <div class="total-row"><span>Retoma (usado)</span><span>-{{ sale.trade_in_total|cop }}</span></div>
       {% if sale.trade_in and sale.trade_in.summary %}<div class="line">{{ sale.trade_in.summary }}</div>{% endif %}
+      {% endif %}
+      {% if sale.deposit_total and sale.deposit_total > 0 %}
+      <div class="total-row"><span>Abono de apartado</span><span>-{{ sale.deposit_total|cop }}</span></div>
       {% endif %}
       {% if sale.debt_pending_total and sale.debt_pending_total > 0 %}
       <div class="total-row"><span>Deuda pendiente</span><span>-{{ sale.debt_pending_total|cop }}</span></div>
@@ -312,7 +319,7 @@
     <hr class="rule double">
     <h3 class="section-title">Relación IMEI</h3>
     {% for item in devices %}
-    <div class="line">{{ item.description|replace((item.serial_label or 'IMEI') ~ ' ' ~ item.imei, '')|trim }}</div>
+    <div class="line">{{ item.description|replace((item.serial_label or 'IMEI') ~ ' ' ~ item.imei, '')|trim(' ·') }}</div>
     <div class="line"><strong>{{ item.serial_label or 'IMEI' }} {{ item.imei }}</strong></div>
     {% endfor %}
     <div class="center">TOTAL MÓVILES. ( {{ devices|length }} )</div>

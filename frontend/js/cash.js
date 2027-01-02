@@ -118,6 +118,9 @@
     setText('pay-trade-in', money(data.sales.trade_in_total));
     setHidden('pay-trade-in-label', !data.sales.trade_in_total);
     setHidden('pay-trade-in', !data.sales.trade_in_total);
+    setText('pay-deposit', money(data.sales.deposit_total));
+    setHidden('pay-deposit-label', !data.sales.deposit_total);
+    setHidden('pay-deposit', !data.sales.deposit_total);
     setText('pay-total', money(data.sales.total));
 
     const closing = data.closing;
@@ -256,7 +259,7 @@
   }
 
   async function openCash() {
-    const result = await App.fire({
+    const result = await App.formFire({
       icon: 'question',
       title: 'Abrir caja',
       html: [
@@ -288,15 +291,14 @@
           notes: (el('cash-open-notes').value || '').trim(),
         };
       },
+    }, function (value) {
+      return App.api('/api/cash/open', {
+        method: 'POST',
+        body: Object.assign(payloadBase(), value),
+      });
     });
     if (!result.isConfirmed) return;
     try {
-      App.loading('Abriendo caja…');
-      await App.api('/api/cash/open', {
-        method: 'POST',
-        body: Object.assign(payloadBase(), result.value),
-      });
-      App.closeLoading();
       await App.toast('Caja abierta.');
       await refreshAll();
     } catch (error) {
@@ -307,7 +309,7 @@
 
   async function addMovement(type) {
     const isIncome = type === 'ingreso';
-    const result = await App.fire({
+    const result = await App.formFire({
       icon: 'question',
       title: isIncome ? 'Registrar ingreso' : 'Registrar egreso',
       html: [
@@ -346,15 +348,14 @@
           payment_method: 'efectivo',
         };
       },
+    }, function (value) {
+      return App.api('/api/cash/movements', {
+        method: 'POST',
+        body: Object.assign(payloadBase(), value),
+      });
     });
     if (!result.isConfirmed) return;
     try {
-      App.loading('Guardando movimiento…');
-      await App.api('/api/cash/movements', {
-        method: 'POST',
-        body: Object.assign(payloadBase(), result.value),
-      });
-      App.closeLoading();
       await App.toast(isIncome ? 'Ingreso registrado.' : 'Egreso registrado.');
       await refreshAll();
     } catch (error) {
@@ -365,7 +366,7 @@
 
   async function closeCash() {
     const expected = local.current ? Number(local.current.totals.expected_cash || 0) : 0;
-    const result = await App.fire({
+    const result = await App.formFire({
       icon: 'warning',
       title: 'Cerrar caja',
       html: [
@@ -397,15 +398,14 @@
           notes: (el('cash-close-notes').value || '').trim(),
         };
       },
+    }, function (value) {
+      return App.api('/api/cash/close', {
+        method: 'POST',
+        body: Object.assign(payloadBase(), value),
+      });
     });
     if (!result.isConfirmed) return;
     try {
-      App.loading('Cerrando caja…');
-      await App.api('/api/cash/close', {
-        method: 'POST',
-        body: Object.assign(payloadBase(), result.value),
-      });
-      App.closeLoading();
       const closed = payloadBase();
       await refreshAll();
       const next = await App.fire({
@@ -425,7 +425,7 @@
   }
 
   async function reopenCash() {
-    const result = await App.fire({
+    const result = await App.formFire({
       icon: 'warning',
       title: 'Reabrir caja',
       html: '<p class="small">La caja volverá a aceptar movimientos. El motivo queda en auditoría.</p>',
@@ -445,15 +445,14 @@
         }
         return reason;
       },
+    }, function (value) {
+      return App.api('/api/cash/reopen', {
+        method: 'POST',
+        body: Object.assign(payloadBase(), { reason: value }),
+      });
     });
     if (!result.isConfirmed) return;
     try {
-      App.loading('Reabriendo caja…');
-      await App.api('/api/cash/reopen', {
-        method: 'POST',
-        body: Object.assign(payloadBase(), { reason: result.value }),
-      });
-      App.closeLoading();
       await App.toast('Caja reabierta.');
       await refreshAll();
     } catch (error) {

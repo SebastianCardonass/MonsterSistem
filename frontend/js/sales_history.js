@@ -198,11 +198,13 @@
         detailRow('Subtotal', App.formatMoney(sale.subtotal)) +
         detailRow('Descuento', App.formatMoney(sale.discount)) +
         (sale.gift_total > 0 ? detailRow('Obsequios (sin costo)', App.formatMoney(sale.gift_total)) : '') +
+        (sale.trade_in_total > 0 ? detailRow('Retoma recibida', App.formatMoney(sale.trade_in_total)) : '') +
+        (sale.deposit_total > 0 ? detailRow('Abono de apartado', App.formatMoney(sale.deposit_total)) : '') +
         '<div class="row-between cart-total-row"><span>Total</span><strong>' +
           App.formatMoney(sale.total) + '</strong></div>' +
         (sale.debt_pending_total > 0
           ? detailRow('Deuda pendiente', App.formatMoney(sale.debt_pending_total)) +
-            detailRow('Ingresa a caja', App.formatMoney(Number(sale.total || 0) - Number(sale.debt_pending_total || 0)))
+            detailRow('Ingresa a caja', App.formatMoney(Number(sale.total || 0) - Number(sale.debt_pending_total || 0) - Number(sale.trade_in_total || 0) - Number(sale.deposit_total || 0)))
           : '') +
       '</div>',
       cancelInfo,
@@ -242,7 +244,7 @@
   function cancelSale(id) {
     const sale = local.sales.find(function (item) { return item.id === Number(id); });
     if (!sale) return;
-    App.fire({
+    App.formFire({
       icon: 'warning',
       title: 'Anular venta',
       html: '<p>Comprobante <strong>' + App.escapeHtml(sale.receipt_number) + '</strong> por ' +
@@ -268,15 +270,14 @@
         }
         return reason;
       },
+    }, function (value) {
+      return App.api('/api/sales/' + sale.id + '/cancel', {
+        method: 'POST',
+        body: { reason: value },
+      });
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading('Anulando venta…');
       try {
-        await App.api('/api/sales/' + sale.id + '/cancel', {
-          method: 'POST',
-          body: { reason: result.value },
-        });
-        App.closeLoading();
         await loadSales();
         App.toast('Venta anulada y stock restaurado.', 'success');
       } catch (error) {

@@ -73,6 +73,11 @@ REPORT_OPTIONS = (
     ("mesant", "Mes anterior"),
     ("30d", "Últimos 30 días"),
 )
+ALL_STORES = "t"  # en los botones: todos los locales del administrador
+ASK_DAYS_TEXT = (
+    "📅 ¿De qué días quieres el reporte?\n"
+    "Para un rango exacto escribe, por ejemplo, <code>/reporte 2026-12-01 2026-12-15</code>."
+)
 CONDITION_LABELS = {"nuevo": "Nuevo", "usado": "Usado", "recibido": "Usado", "exhibicion": "Exhibición"}
 WARRANTY_STATUS_LABELS = {
     "recibida": "Recibida",
@@ -305,7 +310,8 @@ def sale_message(db: Session, sale: dict) -> str:
     total = Decimal(str(sale.get("total") or 0))
     debt = Decimal(str(sale.get("debt_pending_total") or 0))
     trade_in = Decimal(str(sale.get("trade_in_total") or 0))
-    payable = total - debt - trade_in
+    deposit = Decimal(str(sale.get("deposit_total") or 0))
+    payable = total - debt - trade_in - deposit
 
     lines = [
         f"🛒 <b>Venta realizada</b> · {_e(sale.get('store_name'))}",
@@ -347,6 +353,8 @@ def sale_message(db: Session, sale: dict) -> str:
         lines.append(f"Deuda pendiente (no cobrada): {_money(debt)}")
     if trade_in > 0:
         lines.append(f"Retoma recibida: {_money(trade_in)}")
+    if deposit > 0:
+        lines.append(f"Abono de apartado: {_money(deposit)}")
     lines.append(f"<b>Total de la venta: {_money(total)}</b>")
     lines.append(f"<b>Cobrado: {_money(payable)}</b>")
     lines.append(
@@ -365,7 +373,7 @@ def sale_message(db: Session, sale: dict) -> str:
     if sale.get("id"):
         cost = _sale_cost(db, int(sale["id"]))
         if cost > 0:
-            profit = payable + trade_in - cost
+            profit = payable + trade_in + deposit - cost
             lines.append(f"Costo: {_money(cost)} · Utilidad estimada: {_money(profit)}")
     if sale.get("notes"):
         lines.append(f"Notas: {_e(sale['notes'])}")
@@ -697,8 +705,42 @@ def _link_chat(db: Session, chat: dict, sender: dict, code: str) -> str:
     )
 
 
-def _report_keyboard() -> dict:
-    buttons = [{"text": label, "callback_data": f"rep:{key}"} for key, label in REPORT_OPTIONS]
+def _store_keyboard(
+    db: Session, actor: User, prefix: str, suffix: str = "", *, include_all: bool = True
+) -> Optional[dict]:
+    """Un botón por local del administrador. None si solo tiene uno.
+
+    El botón envía «prefijo:<id de la tienda>», o «prefijo:t» para todos.
+    """
+    stores = assigned_stores(db, actor) if actor.role == "administrador" else []
+    if len(stores) < 2:
+        return None
+    options = [(f"🏬 {store.name}", str(store.id)) for store in stores]
+    if include_all:
+        options.append(("Ambos locales" if len(stores) == 2 else "Todos los locales", ALL_STORES))
+    rows = [
+        [{"text": label, "callback_data": f"{prefix}:{key}{suffix}"}] for label, key in options
+    ]
+    # Telegram rechaza el mensaje completo si un botón pasa de 64 bytes.
+    if any(len(row[0]["callback_data"].encode("utf-8")) > 64 for row in rows):
+        return None
+    return {"inline_keyboard": rows}
+
+
+def _parse_store(key: str) -> Optional[int]:
+    """Tienda elegida en un botón; None es todas."""
+    if key == ALL_STORES:
+        return None
+    if not key.isascii() or not key.isdigit():
+        raise ApiError("Ese botón ya no es válido. Escribe el comando otra vez.", 400)
+    return int(key)
+
+
+def _report_keyboard(store_key: str = "") -> dict:
+    suffix = f":{store_key}" if store_key else ""
+    buttons = [
+        {"text": label, "callback_data": f"rep:{key}{suffix}"} for key, label in REPORT_OPTIONS
+    ]
     rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
     return {"inline_keyboard": rows}
 
@@ -874,9 +916,9 @@ def _used_purchases_total(db: Session, actor: User, start: date, end: date) -> d
     return {"count": count, "total": total}
 
 
-def cuadre_text(db: Session, actor: User) -> str:
+def cuadre_text(db: Session, actor: User, only: Optional[int] = None) -> str:
     """Cuadre de hoy. Con varias tiendas asignadas, uno completo por cada una."""
-    return "\n\n".join(_cuadre_text(db, actor) for _ in each_store(db, actor))
+    return "\n\n".join(_cuadre_text(db, actor) for _ in each_store(db, actor, only))
 
 
 def _cuadre_text(db: Session, actor: User) -> str:
@@ -938,6 +980,7 @@ def _cuadre_text(db: Session, actor: User) -> str:
                     Decimal(str(sale.total or 0))
                     - Decimal(str(sale.debt_pending_total or 0))
                     - Decimal(str(getattr(sale, "trade_in_total", 0) or 0))
+                    - Decimal(str(sale.deposit_total or 0))
                 )
                 body = (
                     f"{when} {_e(sale.receipt_number)} — {_money(payable)}"
@@ -953,10 +996,11 @@ def _cuadre_text(db: Session, actor: User) -> str:
 
 DEVICE_STATUS_LABELS = {
     "en_stock": "En stock",
+    "apartado": "Apartado",
     "en_servicio": "En servicio",
     "prestado": "Prestado",
 }
-DEVICE_STATUS_ICONS = {"en_stock": "🟢", "en_servicio": "🛠", "prestado": "🤝"}
+DEVICE_STATUS_ICONS = {"en_stock": "🟢", "apartado": "🔖", "en_servicio": "🛠", "prestado": "🤝"}
 DEVICE_KIND_ICONS = {"TAB": "📟", "REL": "⌚", "LAP": "💻"}
 SEARCH_DEVICE_LIMIT = 20
 SEARCH_PRODUCT_LIMIT = 15
@@ -1017,14 +1061,14 @@ def _like_terms(text: str) -> list[str]:
     return ["%" + term.replace("\\", "").replace("%", "").replace("_", "\\_") + "%" for term in terms]
 
 
-def search_text(db: Session, actor: User, query: str) -> str:
+def search_text(db: Session, actor: User, query: str, only: Optional[int] = None) -> str:
     query = (query or "").strip()[:80]
     if len(query) < 2:
         return "Escribe qué buscas, por ejemplo: <code>/buscar iphone 14</code> o los últimos dígitos del IMEI."
     # Un administrador con varias tiendas busca en todas a la vez.
     stores = {
         store.id: store
-        for _ in each_store(db, actor)
+        for _ in each_store(db, actor, only)
         for store in _stores_for(db, actor)
     }
     if not stores:
@@ -1094,12 +1138,13 @@ def search_text(db: Session, actor: User, query: str) -> str:
         product_query.order_by(CatalogProduct.name).limit(SEARCH_PRODUCT_LIMIT)
     ).all()
 
+    place = f" en {_e(stores[only].name)}" if only is not None else ""
     if not device_total and not product_total:
-        return f"🔎 No encontré nada disponible para «{_e(query)}»."
+        return f"🔎 No encontré nada disponible para «{_e(query)}»{place}."
 
     many_stores = len(stores) > 1
     lines = [
-        f"🔎 <b>Búsqueda: {_e(query)}</b>",
+        f"🔎 <b>Búsqueda: {_e(query)}</b>{place}",
         f"{device_total} equipos · {product_total} productos",
     ]
     if devices:
@@ -1134,12 +1179,11 @@ def _reply(chat_id: int, text: str, reply_markup: Optional[dict] = None) -> None
 def _handle_report_command(db: Session, actor: User, chat_id: int, args: list[str]) -> None:
     today = _today_for(db, actor)
     if not args:
-        _reply(
-            chat_id,
-            "📅 ¿De qué días quieres el reporte?\n"
-            "Para un rango exacto escribe, por ejemplo, <code>/reporte 2026-12-01 2026-12-15</code>.",
-            _report_keyboard(),
-        )
+        stores = _store_keyboard(db, actor, "rs")
+        if stores:
+            _reply(chat_id, "📊 ¿De qué local quieres el reporte?", stores)
+        else:
+            _reply(chat_id, ASK_DAYS_TEXT, _report_keyboard())
         return
     preset = _preset_range(args[0].lower(), today)
     if preset:
@@ -1152,14 +1196,63 @@ def _handle_report_command(db: Session, actor: User, chat_id: int, args: list[st
             return
         if start > end:
             start, end = end, start
-        title = "Rango personalizado" if start != end else "Día"
+        title = _range_title(start, end)
+    stores = _store_keyboard(db, actor, f"rr:{start.isoformat()}:{end.isoformat()}")
+    if stores:
+        _reply(chat_id, f"📊 Reporte {_e(_range_label(start, end))}. ¿De qué local?", stores)
+        return
     _send_report(db, actor, chat_id, start, end, title)
 
 
-def _send_report(db: Session, actor: User, chat_id: int, start: date, end: date, title: str) -> None:
+def _range_title(start: date, end: date) -> str:
+    return "Rango personalizado" if start != end else "Día"
+
+
+def _handle_button(db: Session, actor: User, chat_id: int, data: str) -> None:
+    """Botones de los mensajes. La tienda se vuelve a validar en cada toque."""
+    action, _, value = data.partition(":")
+    if action == "cua":
+        _reply(chat_id, cuadre_text(db, actor, _parse_store(value)))
+    elif action == "bus":
+        store_key, _, query = value.partition(":")
+        _reply(chat_id, search_text(db, actor, query, _parse_store(store_key)))
+    elif action == "rs":
+        only = _parse_store(value)
+        for _ in each_store(db, actor, only):
+            break  # solo valida que el local siga asignado
+        name = "todos tus locales" if only is None else db.get(Store, only).name
+        _reply(chat_id, f"🏬 <b>{_e(name)}</b>\n{ASK_DAYS_TEXT}", _report_keyboard(value))
+    elif action == "rep":
+        # Los botones enviados antes de existir los locales no traen tienda.
+        key, _, store_key = value.partition(":")
+        preset = _preset_range(key, _today_for(db, actor))
+        if preset:
+            _send_report(db, actor, chat_id, *preset, _parse_store(store_key or ALL_STORES))
+    elif action == "rr":
+        parts = value.split(":")
+        try:
+            start, end = date.fromisoformat(parts[0]), date.fromisoformat(parts[1])
+            store_key = parts[2]
+        except (ValueError, IndexError):
+            return
+        _send_report(
+            db, actor, chat_id, start, end, _range_title(start, end), _parse_store(store_key)
+        )
+
+
+def _send_report(
+    db: Session,
+    actor: User,
+    chat_id: int,
+    start: date,
+    end: date,
+    title: str,
+    only: Optional[int] = None,
+) -> None:
     try:
         text = "\n\n".join(
-            sales_report_text(db, actor, start, end, title) for _ in each_store(db, actor)
+            sales_report_text(db, actor, start, end, title)
+            for _ in each_store(db, actor, only)
         )
     except ApiError as error:
         text = f"⚠️ {_e(error.message)}"
@@ -1183,11 +1276,10 @@ def handle_update(db: Session, update: dict) -> None:
         if actor is None:
             _reply(chat_id, NOT_LINKED_TEXT)
             return
-        data = str(callback.get("data") or "")
-        if data.startswith("rep:"):
-            preset = _preset_range(data[4:], _today_for(db, actor))
-            if preset:
-                _send_report(db, actor, chat_id, *preset)
+        try:
+            _handle_button(db, actor, chat_id, str(callback.get("data") or ""))
+        except ApiError as error:
+            _reply(chat_id, f"⚠️ {_e(error.message)}")
         return
 
     message = update.get("message")
@@ -1214,11 +1306,21 @@ def handle_update(db: Session, update: dict) -> None:
         return
 
     if command == "/cuadre":
-        _reply(chat_id, cuadre_text(db, actor))
+        stores = _store_keyboard(db, actor, "cua")
+        if stores:
+            _reply(chat_id, "🧾 ¿De qué local quieres el cuadre de hoy?", stores)
+        else:
+            _reply(chat_id, cuadre_text(db, actor))
     elif command == "/reporte":
         _handle_report_command(db, actor, chat_id, args)
     elif command == "/buscar":
-        _reply(chat_id, search_text(db, actor, " ".join(args)))
+        query = " ".join(args)
+        text = search_text(db, actor, query)
+        # Responde con todos los locales y deja botones para ver solo uno.
+        stores = None
+        if "<b>Búsqueda:" in text:
+            stores = _store_keyboard(db, actor, "bus", f":{query}", include_all=False)
+        _reply(chat_id, text, stores)
     elif command == "/status":
         _reply(chat_id, "🟢 MONSTER está operativo: la aplicación y la base de datos responden.")
     elif command in ("/start", "/ayuda", "/help"):

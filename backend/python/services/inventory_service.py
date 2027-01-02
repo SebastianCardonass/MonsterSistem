@@ -16,15 +16,22 @@ from models import (
     Debt,
     Device,
     DeviceEvent,
-    Person,
     Purchase,
     RepairType,
     StockLevel,
     StockMovement,
     Store,
     User,
+    WarrantyClaim,
 )
-from services import capital_service, cash_service, code_service, debt_service, device_photo_service
+from services import (
+    capital_service,
+    cash_service,
+    code_service,
+    debt_service,
+    device_photo_service,
+    purchase_service,
+)
 from services.catalog_service import get_category, get_product
 from services.device_identity import (
     assert_reactivable,
@@ -39,6 +46,7 @@ from services.device_identity import (
 from services.store_service import resolve_store_for_actor
 from utils.audit import log_audit
 from utils.errors import ApiError
+from utils.permissions import can_delete_devices, parse_skip_expense
 from utils.serializers import (
     serialize_device,
     serialize_product,
@@ -222,6 +230,7 @@ def adjust_stock(db: Session, actor: User, data: dict[str, Any]) -> dict:
         "El tipo de movimiento",
         "movement_type",
     )
+    skip_expense = parse_skip_expense(actor, data) or store.inventory_without_expense
     quantity = require_int(
         data,
         "quantity",
@@ -268,6 +277,9 @@ def adjust_stock(db: Session, actor: User, data: dict[str, Any]) -> dict:
             data.get("min_quantity"), "min_quantity", 0, 100000
         ) or 0
     level.quantity = new_quantity
+    if skip_expense and movement_type == "entrada":
+        # Solo las entradas se descuentan del plante; un ajuste suma lo mismo.
+        movement_type = "ajuste"
 
     db.add(
         StockMovement(
@@ -375,8 +387,15 @@ def get_summary(
         purchase_stmt = purchase_stmt.where(Purchase.store_id == scope_store)
     used_purchases = db.execute(purchase_stmt).scalar_one()
 
+    pending_stmt = select(func.count(Device.id)).where(
+        Device.cost_pending.is_(True), Device.deleted_at.is_(None)
+    )
+    if scope_store is not None:
+        pending_stmt = pending_stmt.where(Device.store_id == scope_store)
+
     return {
         "store_id": scope_store,
+        "cost_pending_devices": int(db.execute(pending_stmt).scalar_one() or 0),
         "stock_units": int(stock_units or 0),
         "product_count": int(product_count or 0),
         "low_stock_products": int(low_stock or 0),
@@ -417,7 +436,7 @@ def _device_debt_balances(db: Session, device_ids: list[int]) -> dict[int, Decim
 
 
 def _phones_position(db: Session, scope_store: Optional[int]) -> dict:
-    filters = [Device.deleted_at.is_(None), Device.status == "en_stock"]
+    filters = [Device.deleted_at.is_(None), Device.status.in_(("en_stock", "apartado"))]
     if scope_store is not None:
         filters.append(Device.store_id == scope_store)
 
@@ -505,6 +524,7 @@ def list_devices(
     category_id: Optional[int] = None,
     status: Optional[str] = None,
     search: Optional[str] = None,
+    cost_pending: bool = False,
     limit: int = 200,
 ) -> list[dict]:
     scope_store = resolve_store_for_actor(db, actor, store_id)
@@ -521,6 +541,8 @@ def list_devices(
         stmt = stmt.where(Device.category_id == category_id)
     if status:
         stmt = stmt.where(Device.status == status)
+    if cost_pending:
+        stmt = stmt.where(Device.cost_pending.is_(True))
     if search:
         like = f"%{search.strip().lower()}%"
         stmt = stmt.where(
@@ -655,6 +677,10 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
         repair_type_id = None
     sim_type = _parse_sim_type(category, data.get("sim_type"))
     warnings = _parse_warnings(category, data.get("warnings"))
+    cost_pending = parse_bool(data.get("cost_pending"), False)
+    skip_expense = (
+        parse_skip_expense(actor, data) or db.get(Store, store_id).inventory_without_expense
+    )
     debt_pending = parse_bool(data.get("debt_pending"), False)
     has_debt = parse_bool(data.get("has_debt"), False) and not debt_pending
     if not has_debt and not debt_pending:
@@ -670,17 +696,26 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
         data.get("supplier_id") or data.get("debt_creditor_person_id") or data.get("creditor_person_id"),
         "supplier_id",
     )
+    supplier = (
+        purchase_service.person_in_store(db, supplier_id, int(store_id)) if supplier_id else None
+    )
     supplier_name = (
         optional_text(data, "supplier_name", "El proveedor", 150)
         or optional_text(data, "debt_creditor_name", "El acreedor", 150)
         or optional_text(data, "creditor_name", "El acreedor", 150)
     )
-    if supplier_id and not supplier_name:
-        p = db.get(Person, supplier_id)
-        if p:
-            supplier_name = f"{p.first_name} {p.last_name}".strip()
+    if supplier and not supplier_name:
+        supplier_name = f"{supplier.first_name} {supplier.last_name}".strip()
 
-    if debt_pending:
+    if cost_pending and (debt_pending or has_debt):
+        raise ApiError(
+            "Si el equipo tiene deuda, el costo se define en Deudas.",
+            422,
+            {"cost_pending": "Marca solo una de las dos opciones."},
+        )
+    if cost_pending:
+        purchase_price = Decimal("0")
+    elif debt_pending:
         # El costo de compra aún no se conoce: se deja en 1 como marcador y
         # se define junto con la deuda en el módulo Deudas. El precio de
         # venta sí se registra normalmente.
@@ -706,6 +741,8 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
         "sim_type": sim_type,
         "warnings": warnings,
         "debt_pending": debt_pending,
+        "skip_expense": skip_expense,
+        "cost_pending": cost_pending,
         "serial_number": serial_number,
         "processor": processor,
         "ram_gb": ram_gb,
@@ -727,6 +764,7 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
                 f"Reingreso manual al inventario: {brand} {model} ({condition})"
                 + (" · reparación pendiente" if repair_pending else "")
                 + (" · deuda pendiente por definir" if debt_pending else "")
+                + (" · costo de compra pendiente" if cost_pending else "")
             ),
         )
         db.flush()
@@ -759,11 +797,13 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
                 f"Ingreso manual al inventario: {brand} {model} ({condition})"
                 + (" · reparación pendiente" if repair_pending else "")
                 + (" · deuda pendiente por definir" if debt_pending else "")
+                + (" · costo de compra pendiente" if cost_pending else "")
             ),
             event_metadata={
                 "source": "manual",
                 "repair_pending": repair_pending,
                 "debt_pending": debt_pending,
+                "skip_expense": skip_expense,
                 "generated_serial": is_generated_serial(imei),
             },
         )
@@ -778,6 +818,47 @@ def create_device(db: Session, actor: User, data: dict[str, Any]) -> dict:
         details={"imei": imei, "brand": brand, "model": model},
     )
     return _mask_costs(actor, serialize_device(db, device)) | {"reactivated": False}
+
+
+def _apply_pending_cost(db: Session, actor: User, device: Device, price: Decimal) -> None:
+    """Fija el costo de compra que faltaba, sin perder los arreglos ya sumados."""
+    device.purchase_price = price + _money(device.repair_cost)
+    device.cost_pending = False
+    db.add(
+        DeviceEvent(
+            device_id=device.id,
+            store_id=device.store_id,
+            user_id=actor.id,
+            event_type="otro",
+            description=f"Costo de compra registrado: ${price:,.0f}".replace(",", "."),
+            event_metadata={"purchase_price": str(price), "cost_pending": False},
+        )
+    )
+
+
+def set_pending_cost(db: Session, actor: User, device_id: int, data: dict[str, Any]) -> dict:
+    device = db.scalars(
+        select(Device).where(Device.id == device_id).with_for_update()
+    ).first()
+    if device is None or device.deleted_at is not None:
+        raise ApiError("El dispositivo no existe.", 404)
+    if actor.role != "superadministrador" and int(device.store_id) != int(actor.store_id or 0):
+        raise ApiError("No tienes acceso a este dispositivo.", 403)
+    if not device.cost_pending:
+        raise ApiError("Este equipo ya tiene costo de compra.", 409)
+    price = to_money(data.get("purchase_price"), "El costo de compra", minimum=0.01)
+    _apply_pending_cost(db, actor, device, price)
+    db.flush()
+    log_audit(
+        db,
+        user=actor,
+        action="set_pending_cost",
+        entity_type="device",
+        entity_id=device.id,
+        store_id=device.store_id,
+        details={"imei": device.imei, "purchase_price": str(price)},
+    )
+    return serialize_device(db, device)
 
 
 def update_device(db: Session, actor: User, device_id: int, data: dict[str, Any]) -> dict:
@@ -822,9 +903,19 @@ def update_device(db: Session, actor: User, device_id: int, data: dict[str, Any]
             "condition",
         )
     if "purchase_price" in data:
-        device.purchase_price = to_money(data.get("purchase_price"), "El costo de compra")
+        price = to_money(data.get("purchase_price"), "El costo de compra")
+        if device.cost_pending:
+            # Sin definir todavía: solo un costo real quita la marca.
+            if price > 0 and not parse_bool(data.get("cost_pending"), False):
+                _apply_pending_cost(db, actor, device, price)
+        else:
+            device.purchase_price = price
     if "sale_price" in data:
         device.sale_price = to_money(data.get("sale_price"), "El precio de venta")
+    if "skip_expense" in data:
+        if actor.role != "superadministrador":
+            raise ApiError("Solo el superadministrador puede cambiar esta opción.", 403)
+        device.skip_expense = parse_skip_expense(actor, data)
     if "repair_pending" in data:
         device.repair_pending = parse_bool(data.get("repair_pending"), device.repair_pending)
         if not device.repair_pending:
@@ -861,6 +952,7 @@ def update_device(db: Session, actor: User, device_id: int, data: dict[str, Any]
         device.debt_pending = wanted
         if device.debt_pending:
             device.purchase_price = to_money(1, "El costo de compra")
+            device.cost_pending = False
 
     log_audit(
         db,
@@ -872,6 +964,130 @@ def update_device(db: Session, actor: User, device_id: int, data: dict[str, Any]
         details={"imei": device.imei, "updated_fields": sorted(data.keys())},
     )
     return serialize_device(db, device)
+
+
+# ---------------------------------------------------------------------------
+# Borrado
+# ---------------------------------------------------------------------------
+DELETE_KINDS = ("error_registro", "equipo_perdido")
+DELETE_REASON_MIN = 20
+DELETE_REASON_MIN_WORDS = 4
+
+
+def _delete_reason(data: dict[str, Any]) -> str:
+    reason = " ".join(str(data.get("reason") or "").split())
+    if len(reason) < DELETE_REASON_MIN or len(reason.split()) < DELETE_REASON_MIN_WORDS:
+        raise ApiError(
+            "Explica con detalle por qué se borra el equipo "
+            f"(mínimo {DELETE_REASON_MIN_WORDS} palabras y {DELETE_REASON_MIN} letras).",
+            422,
+            {"reason": "Descripción muy corta."},
+        )
+    if len(reason) > 1000:
+        raise ApiError("La descripción es muy larga.", 422, {"reason": "Máximo 1000 caracteres."})
+    return reason
+
+
+def delete_device(db: Session, actor: User, device_id: int, data: dict[str, Any]) -> dict:
+    """Saca un equipo del inventario sin perder su historial ni el motivo."""
+    if not can_delete_devices(actor):
+        raise ApiError(
+            "No tienes permiso para borrar equipos. Lo habilita el superadministrador.", 403
+        )
+    device = db.scalars(
+        select(Device).where(Device.id == device_id).with_for_update()
+    ).first()
+    if device is None or device.deleted_at is not None:
+        raise ApiError("El dispositivo no existe.", 404)
+    if actor.role != "superadministrador" and int(device.store_id) != int(actor.store_id or 0):
+        raise ApiError("No tienes acceso a este dispositivo.", 403)
+
+    kind = validate_choice(str(data.get("kind") or ""), DELETE_KINDS, "Qué pasó", "kind")
+    reason = _delete_reason(data)
+
+    if device.status != "en_stock":
+        raise ApiError(
+            "Solo se puede borrar un equipo que esté en stock.",
+            409,
+            {"status": f"Estado actual: {device.status}."},
+        )
+    if _device_debt_balances(db, [int(device.id)]):
+        raise ApiError(
+            "Este equipo tiene una deuda con saldo. Resuélvela en Deudas antes de borrarlo.", 409
+        )
+    open_claim = db.scalars(
+        select(WarrantyClaim.id).where(
+            WarrantyClaim.device_id == device.id,
+            WarrantyClaim.deleted_at.is_(None),
+            WarrantyClaim.status.in_(("recibida", "en_reparacion", "lista")),
+        ).limit(1)
+    ).first()
+    if open_claim is not None:
+        raise ApiError("Este equipo tiene una garantía abierta. Ciérrala antes de borrarlo.", 409)
+
+    device.deleted_at = datetime.now(timezone.utc)
+    device.deleted_by = actor.id
+    device.delete_reason = reason
+    device.delete_keeps_expense = kind == "equipo_perdido"
+    db.add(
+        DeviceEvent(
+            device_id=device.id,
+            store_id=device.store_id,
+            user_id=actor.id,
+            event_type="otro",
+            description=f"Borrado del inventario. Motivo: {reason}",
+            event_metadata={"deleted": True, "kind": kind, "reason": reason},
+        )
+    )
+    log_audit(
+        db,
+        user=actor,
+        action="delete_device",
+        entity_type="device",
+        entity_id=device.id,
+        store_id=device.store_id,
+        details={
+            "imei": device.imei,
+            "brand": device.brand,
+            "model": device.model,
+            "purchase_price": str(device.purchase_price),
+            "kind": kind,
+            "reason": reason,
+        },
+    )
+    db.flush()
+    return {"id": device.id, "imei": device.imei}
+
+
+def list_deleted_devices(
+    db: Session, actor: User, *, store_id: Optional[int] = None, limit: int = 200
+) -> list[dict]:
+    """Equipos borrados con su motivo y quién los borró."""
+    scope_store = resolve_store_for_actor(db, actor, store_id)
+    stmt = (
+        select(Device, Store.name, User.full_name)
+        .outerjoin(Store, Store.id == Device.store_id)
+        .outerjoin(User, User.id == Device.deleted_by)
+        .where(Device.deleted_at.is_not(None), Device.delete_reason.is_not(None))
+    )
+    if scope_store is not None:
+        stmt = stmt.where(Device.store_id == scope_store)
+    rows = db.execute(stmt.order_by(Device.deleted_at.desc()).limit(limit)).all()
+    return [
+        {
+            "id": device.id,
+            "imei": device.imei,
+            "brand": device.brand,
+            "model": device.model,
+            "purchase_price": float(device.purchase_price or 0),
+            "store_name": store_name,
+            "deleted_at": device.deleted_at.isoformat(),
+            "deleted_by_name": user_name,
+            "reason": device.delete_reason,
+            "kind": "equipo_perdido" if device.delete_keeps_expense else "error_registro",
+        }
+        for device, store_name, user_name in rows
+    ]
 
 
 # ---------------------------------------------------------------------------

@@ -131,18 +131,19 @@
         : '<span class="badge badge-inactive">Inactivo</span>';
       return [
         '<tr>',
-        '<td><strong>' + App.escapeHtml(product.name) + '</strong>' +
+        '<td data-label="Producto"><strong>' + App.escapeHtml(product.name) + '</strong>' +
           (product.brand ? '<br><span class="cell-muted">' + App.escapeHtml(product.brand) + '</span>' : '') +
           '</td>',
-        '<td>' + App.escapeHtml(product.category_name || '—') + '</td>',
-        '<td><span class="mono">' + App.escapeHtml(product.sku) + '</span>' +
+        '<td data-label="Categoría">' + App.escapeHtml(product.category_name || '—') + '</td>',
+        '<td data-label="SKU / Código"><span class="mono">' + App.escapeHtml(product.sku) + '</span>' +
           '<br><span class="cell-muted mono">' + App.escapeHtml(product.barcode) + '</span></td>',
-        '<td class="text-right">' + App.formatMoney(product.suggested_price) + '</td>',
-        '<td class="text-right">' + App.formatMoney(product.cost) + '</td>',
-        '<td class="text-right">' + stockBadge(product) + '</td>',
-        '<td>' + status + '</td>',
-        '<td><div class="table-actions">' +
+        '<td data-label="Precio" class="text-right">' + App.formatMoney(product.suggested_price) + '</td>',
+        '<td data-label="Costo" class="text-right">' + App.formatMoney(product.cost) + '</td>',
+        '<td data-label="Stock" class="text-right">' + stockBadge(product) + '</td>',
+        '<td data-label="Estado">' + status + '</td>',
+        '<td data-label="Acciones"><div class="table-actions">' +
           '<button class="btn btn-ghost btn-sm" type="button" data-action="edit-product" data-id="' + product.id + '">Editar</button>' +
+          (App.isAdmin() ? '<button class="btn btn-ghost btn-sm" type="button" data-action="stock-product" data-id="' + product.id + '">Cambiar stock</button>' : '') +
           '<a class="btn btn-ghost btn-sm" href="/etiquetas?product=' + product.id + '">Etiqueta</a>' +
           (App.isAdmin() ? '<button class="btn btn-danger btn-sm" type="button" data-action="delete-product" data-id="' + product.id + '">Eliminar</button>' : '') +
         '</div></td>',
@@ -186,7 +187,7 @@
 
   function categoryForm(category) {
     const editing = !!category;
-    return App.fire({
+    return App.formFire({
       title: editing ? 'Editar categoría' : 'Nueva categoría',
       html: [
         '<div class="form-grid">',
@@ -249,16 +250,15 @@
           is_active: el('cat-active').checked,
         };
       },
+    }, function (value) {
+      if (editing) {
+        return App.api('/api/catalog/categories/' + category.id, { method: 'PUT', body: value });
+      } else {
+        return App.api('/api/catalog/categories', { method: 'POST', body: value });
+      }
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading(editing ? 'Guardando categoría…' : 'Creando categoría…');
       try {
-        if (editing) {
-          await App.api('/api/catalog/categories/' + category.id, { method: 'PUT', body: result.value });
-        } else {
-          await App.api('/api/catalog/categories', { method: 'POST', body: result.value });
-        }
-        App.closeLoading();
         App.toast(editing ? 'Categoría actualizada.' : 'Categoría creada.');
         await reloadAll();
       } catch (error) {
@@ -273,7 +273,7 @@
     const attributes = product && product.attributes
       ? JSON.stringify(product.attributes, null, 2)
       : '{}';
-    return App.fire({
+    return App.formFire({
       title: editing ? 'Editar producto' : 'Nuevo producto',
       width: 720,
       html: [
@@ -321,6 +321,12 @@
         '    <input type="number" id="prod-min" min="0" step="1" value="0">',
         '    <span class="form-hint">Se aplica a la tienda seleccionada.</span>',
         '  </div>',
+        App.isSuper() ? [
+        '  <div class="form-group span-2">',
+        '    <label class="checkbox-row"><input type="checkbox" id="prod-skip-expense"><span>No registrar el stock inicial como gasto</span></label>',
+        '    <span class="form-hint">Las unidades entran al inventario, pero su costo no se descuenta del plante de accesorios.</span>',
+        '  </div>',
+        ].join('') : '',
         ].join(''),
         '  <div class="form-group span-2">',
         '    <label for="prod-attributes">Atributos (JSON)</label>',
@@ -330,7 +336,7 @@
         '    <label class="checkbox-row"><input type="checkbox" id="prod-active"' + (!product || product.is_active ? ' checked' : '') + '><span>Producto activo</span></label>',
         '  </div>',
         '</div>',
-        editing ? '<p class="form-hint">Las existencias se ajustan desde Inventario.</p>' : '',
+        editing ? '<p class="form-hint">Las existencias se cambian con el botón Cambiar stock del producto.</p>' : '',
       ].join(''),
       showCancelButton: true,
       confirmButtonText: 'Guardar',
@@ -395,6 +401,7 @@
         if (!editing) {
           body.initial_stock = Number(el('prod-initial').value || 0);
           body.min_quantity = Number(el('prod-min').value || 0);
+          if (el('prod-skip-expense')) body.skip_expense = el('prod-skip-expense').checked;
           if ((body.initial_stock > 0 || body.min_quantity > 0) && !App.currentStoreId()) {
             window.Swal.showValidationMessage('Selecciona una tienda arriba para cargar existencias iniciales.');
             return false;
@@ -403,17 +410,16 @@
         }
         return body;
       },
+    }, function (value) {
+      if (editing) {
+        return App.api('/api/catalog/products/' + product.id, { method: 'PUT', body: value });
+      } else {
+        return App.api('/api/catalog/products', { method: 'POST', body: value });
+      }
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading(editing ? 'Guardando producto…' : 'Creando producto…');
       try {
-        let saved;
-        if (editing) {
-          saved = await App.api('/api/catalog/products/' + product.id, { method: 'PUT', body: result.value });
-        } else {
-          saved = await App.api('/api/catalog/products', { method: 'POST', body: result.value });
-        }
-        App.closeLoading();
+        const saved = result.saved;
         await reloadAll();
         if (editing) {
           App.toast('Producto actualizado.');
@@ -432,6 +438,74 @@
         if (prompt.isConfirmed) {
           window.location.href = '/etiquetas?product=' + saved.id;
         }
+      } catch (error) {
+        App.closeLoading();
+        await App.showError(error);
+      }
+    });
+  }
+
+  /* Fija la cantidad total del producto en la tienda activa. */
+  function stockForm(product) {
+    const storeId = App.currentStoreId();
+    if (!storeId) {
+      App.fire({ icon: 'info', title: 'Selecciona una tienda', text: 'Elige arriba la tienda en la que vas a cambiar el stock.' });
+      return;
+    }
+    const current = Number(product.stock ? product.stock.quantity : product.stock_total) || 0;
+    App.formFire({
+      title: 'Cambiar stock',
+      html: [
+        '<p class="small muted">' + App.escapeHtml(product.name) + '</p>',
+        '<div class="form-group">',
+        '  <label for="stock-quantity">Cantidad total en la tienda</label>',
+        '  <input type="number" id="stock-quantity" min="0" max="100000" step="1" inputmode="numeric" value="' + current + '">',
+        '  <span class="form-hint">Actual: ' + current + ' unidades.</span>',
+        '</div>',
+        '<div class="form-group">',
+        '  <label for="stock-reason">Motivo <span class="required">*</span></label>',
+        '  <input type="text" id="stock-reason" maxlength="300" value="Ajuste desde Catálogo">',
+        '</div>',
+      ].join(''),
+      showCancelButton: true,
+      confirmButtonText: 'Guardar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      focusConfirm: false,
+      didOpen: function () {
+        el('stock-quantity').select();
+      },
+      preConfirm: function () {
+        const raw = el('stock-quantity').value.trim();
+        const quantity = Number(raw);
+        const reason = el('stock-reason').value.trim();
+        if (!raw || !Number.isInteger(quantity) || quantity < 0 || quantity > 100000) {
+          window.Swal.showValidationMessage('Escribe una cantidad válida.');
+          return false;
+        }
+        if (quantity === current) {
+          window.Swal.showValidationMessage('La cantidad es igual a la actual.');
+          return false;
+        }
+        if (reason.length < 3) {
+          window.Swal.showValidationMessage('Escribe el motivo del cambio.');
+          return false;
+        }
+        return {
+          store_id: storeId,
+          catalog_product_id: product.id,
+          movement_type: 'ajuste',
+          quantity: quantity,
+          reason: reason,
+        };
+      },
+    }, function (value) {
+      return App.api('/api/inventory/adjust', { method: 'POST', body: value });
+    }).then(async function (result) {
+      if (!result.isConfirmed) return;
+      try {
+        App.toast('Stock actualizado.');
+        await loadProducts();
       } catch (error) {
         App.closeLoading();
         await App.showError(error);
@@ -562,7 +636,7 @@
     const editing = !!option;
     const type = editing ? option.option_type : (presetType || 'brand');
     const brand = editing ? (option.brand || '') : (presetBrand || '');
-    return App.fire({
+    return App.formFire({
       title: editing
         ? (option.option_type === 'brand' ? 'Editar marca' : 'Editar modelo')
         : (type === 'brand' ? 'Nueva marca de portátil' : 'Nuevo modelo de portátil'),
@@ -635,16 +709,15 @@
         }
         return payload;
       },
+    }, function (value) {
+      if (editing) {
+        return App.api('/api/device-catalog/options/' + option.id, { method: 'PUT', body: value });
+      } else {
+        return App.api('/api/device-catalog/options', { method: 'POST', body: value });
+      }
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading('Guardando…');
       try {
-        if (editing) {
-          await App.api('/api/device-catalog/options/' + option.id, { method: 'PUT', body: result.value });
-        } else {
-          await App.api('/api/device-catalog/options', { method: 'POST', body: result.value });
-        }
-        App.closeLoading();
         App.toast('Catálogo actualizado.');
         await loadLaptops();
       } catch (error) {
@@ -740,6 +813,7 @@
       const product = findById(local.products, button.getAttribute('data-id'));
       if (!product) return;
       if (button.getAttribute('data-action') === 'edit-product') productForm(product);
+      else if (button.getAttribute('data-action') === 'stock-product') stockForm(product);
       else deleteProduct(product);
     });
 

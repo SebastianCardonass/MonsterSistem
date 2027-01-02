@@ -37,6 +37,7 @@ from models import (
     UserDevice,
     WarrantyClaim,
 )
+from utils.permissions import can_delete_devices
 from utils.store_access import extra_store_ids
 
 def iso(value: Optional[datetime | date]) -> Optional[str]:
@@ -61,6 +62,7 @@ def serialize_store(store: Store) -> dict:
         "email": store.email,
         "timezone": store.timezone,
         "is_active": store.is_active,
+        "inventory_without_expense": bool(store.inventory_without_expense),
         "created_at": iso(store.created_at),
         "updated_at": iso(store.updated_at),
     }
@@ -77,6 +79,7 @@ def serialize_user(db: Session, user: User) -> dict:
         "phone": user.phone,
         "is_active": user.is_active,
         "can_personal_expenses": bool(user.can_personal_expenses),
+        "can_delete_devices": can_delete_devices(user),
         "store_id": user.store_id,
         "store_name": store.name if store else None,
         "store_code": store.code if store else None,
@@ -247,6 +250,8 @@ def serialize_device(
         "sim_type": device.sim_type,
         "warnings": list(device.warnings or []),
         "debt_pending": bool(device.debt_pending),
+        "skip_expense": bool(device.skip_expense),
+        "cost_pending": bool(device.cost_pending),
         "supplier_id": getattr(device, "supplier_id", None),
         "supplier_name": getattr(device, "supplier_name", None),
         "sku": device.sku,
@@ -274,6 +279,7 @@ def serialize_device(
 def serialize_person(person: Person) -> dict:
     return {
         "id": person.id,
+        "store_id": person.store_id,
         "document_type": person.document_type,
         "document_number": person.document_number,
         "first_name": person.first_name,
@@ -488,6 +494,14 @@ def serialize_warranty_claim(db: Session, claim: WarrantyClaim) -> dict:
         "payment_method": claim.payment_method,
         "payment_breakdown": breakdown,
         "cash_movement_id": claim.cash_movement_id,
+        "charge_amount": money(claim.charge_amount),
+        "charge_reason": claim.charge_reason,
+        "charge_payment_method": claim.charge_payment_method,
+        "charge_payment_breakdown": claim.charge_payment_breakdown or {},
+        "charged_at": iso(claim.charged_at),
+        "responsible": claim.responsible,
+        "local_cost": money(claim.local_cost),
+        "local_cost_source": claim.local_cost_source,
         "warranty_days": claim.warranty_days,
         "warranty_expires_on": iso(claim.warranty_expires_on),
         "notes": claim.notes,
@@ -582,6 +596,8 @@ def serialize_sale(
         "gift_total": money(sale.gift_total),
         "debt_pending_total": money(sale.debt_pending_total),
         "trade_in_total": money(getattr(sale, "trade_in_total", 0) or 0),
+        "layaway_id": sale.layaway_id,
+        "deposit_total": money(sale.deposit_total),
         "trade_in_purchase_id": getattr(sale, "trade_in_purchase_id", None),
         "status": sale.status,
         "cancellation_reason": sale.cancellation_reason,
@@ -762,6 +778,7 @@ def serialize_maintenance_order(
         "due_at": iso(order.due_at),
         "returned_at": iso(order.returned_at),
         "cost": money(order.cost),
+        "cost_source": order.cost_source,
         "notes": order.notes,
         "status": order.status,
         "contacted_at": iso(order.contacted_at),

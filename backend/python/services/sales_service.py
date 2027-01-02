@@ -36,6 +36,7 @@ from models import (
 from services import (
     code_service,
     device_photo_service,
+    layaway_service,
     purchase_service,
     settings_service,
 )
@@ -63,7 +64,6 @@ from utils.validations import (
     require_int,
     require_text,
     to_money,
-    validate_cedula,
     validate_choice,
 )
 
@@ -666,31 +666,16 @@ def _payment_breakdown(data: dict[str, Any], *, method: str, total: Decimal) -> 
     return {key: float(value) for key, value in parts.items()}
 
 
-def _resolve_buyer(db: Session, actor: User, data: dict[str, Any]) -> Optional[Person]:
-    person_id = data.get("person_id")
-    if person_id not in (None, ""):
-        return purchase_service.get_person(db, require_int(data, "person_id", "El cliente"))
-
-    nested = data.get("person")
-    person_data = nested if isinstance(nested, dict) else None
-    if person_data is None and data.get("document_number") not in (None, ""):
-        person_data = data
-    if person_data is None:
+def _resolve_buyer(
+    db: Session, actor: User, store_id: int, data: dict[str, Any]
+) -> Optional[Person]:
+    if (
+        data.get("person_id") in (None, "")
+        and not isinstance(data.get("person"), dict)
+        and data.get("document_number") in (None, "")
+    ):
         return None
-
-    document_number = validate_cedula(str(person_data.get("document_number", "")))
-    existing = db.scalars(
-        select(Person).where(
-            Person.document_number == document_number,
-            Person.deleted_at.is_(None),
-        )
-    ).first()
-    if existing is not None:
-        return existing
-    buyer_data = dict(person_data)
-    buyer_data["is_supplier"] = False
-    buyer_data["is_customer"] = True
-    return purchase_service.create_person(db, actor, buyer_data)
+    return purchase_service.resolve_customer(db, actor, store_id, data)
 
 
 def _next_receipt(db: Session, store: Store) -> tuple[int, str]:
@@ -819,7 +804,7 @@ def create_sale(db: Session, actor: User, data: dict[str, Any]) -> dict:
     )
     store = db.get(Store, store_id)
     _assert_cash_open(db, store)
-    buyer = _resolve_buyer(db, actor, data)
+    buyer = _resolve_buyer(db, actor, store_id, data)
     payment_method = validate_choice(
         str(data.get("payment_method", "")),
         PAYMENT_METHODS,
@@ -828,6 +813,9 @@ def create_sale(db: Session, actor: User, data: dict[str, Any]) -> dict:
     )
     notes = optional_text(data, "notes", "Las notas", 2000)
     normalized = _normalize_items(data)
+    layaway = layaway_service.prepare_for_sale(
+        db, actor, store_id, data.get("layaway_id"), buyer
+    )
     (
         prepared,
         subtotal,
@@ -883,6 +871,17 @@ def create_sale(db: Session, actor: User, data: dict[str, Any]) -> dict:
             {"trade_in": "La retoma supera el total de la venta."},
         )
     payable_total = total - debt_pending_total - trade_in_total
+    deposit_total = Decimal("0")
+    if layaway is not None:
+        deposit_total = layaway_service.deposit_for_sale(
+            db,
+            layaway,
+            prepared,
+            available=payable_total,
+            global_discount=global_discount,
+            has_debt=debt_pending_total > 0,
+        )
+        payable_total -= deposit_total
     breakdown = _payment_breakdown(data, method=payment_method, total=payable_total)
 
     sequence_number, receipt_number = _next_receipt(db, store)
@@ -901,6 +900,8 @@ def create_sale(db: Session, actor: User, data: dict[str, Any]) -> dict:
         gift_total=gift_total,
         debt_pending_total=debt_pending_total,
         trade_in_total=trade_in_total,
+        layaway_id=layaway.id if layaway is not None else None,
+        deposit_total=deposit_total,
         status="completada",
         notes=notes,
     )
@@ -1066,6 +1067,9 @@ def create_sale(db: Session, actor: User, data: dict[str, Any]) -> dict:
                 )
             )
 
+    if layaway is not None:
+        layaway_service.complete_with_sale(db, actor, layaway, sale)
+
     cash_portion = _cash_portion(payment_method, breakdown, payable_total)
     if cash_portion > 0:
         db.add(
@@ -1098,6 +1102,8 @@ def create_sale(db: Session, actor: User, data: dict[str, Any]) -> dict:
             "gift_total": str(gift_total),
             "debt_pending_total": str(debt_pending_total),
             "trade_in_total": str(trade_in_total),
+            "layaway_id": sale.layaway_id,
+            "deposit_total": str(deposit_total),
             "trade_in_purchase_id": sale.trade_in_purchase_id,
             "payment_method": payment_method,
             "talonario_number": talonario_number,
@@ -1318,6 +1324,7 @@ def cancel_sale(db: Session, actor: User, sale_id: int, data: dict[str, Any]) ->
         total
         - Decimal(sale.debt_pending_total or 0)
         - Decimal(getattr(sale, "trade_in_total", 0) or 0)
+        - Decimal(sale.deposit_total or 0)
     )
     breakdown = sale.payment_breakdown or {}
     cash_portion = _cash_portion(sale.payment_method, breakdown, payable_total)
@@ -1361,6 +1368,8 @@ def cancel_sale(db: Session, actor: User, sale_id: int, data: dict[str, Any]) ->
                             )
                         )
             trade_in_purchase.deleted_at = datetime.now(timezone.utc)
+
+    layaway_service.reopen_after_cancel(db, actor, sale)
 
     sale.status = "anulada"
     sale.cancellation_reason = reason

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Recibo de separado {{ layaway.number }} · {{ store.name }}</title>
+  <style>
+    :root {
+      --ink: #111;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: #eceef1;
+      color: var(--ink);
+      font-family: "Cascadia Mono", "SFMono-Regular", Consolas, "Courier New", monospace;
+      font-size: 11px;
+      line-height: 1.32;
+    }
+    .screen-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 auto 14px;
+    }
+    .screen-actions button,
+    .screen-actions .action-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid #c9ccd1;
+      border-radius: 9px;
+      background: #fff;
+      color: #111;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .screen-actions button.primary {
+      background: #e11d2e;
+      border-color: #e11d2e;
+      color: #fff;
+    }
+    .width-switch {
+      display: inline-flex;
+      padding: 3px;
+      border: 1px solid #c9ccd1;
+      border-radius: 9px;
+      background: #fff;
+      gap: 3px;
+    }
+    .width-switch button {
+      min-height: 32px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      font-size: 12px;
+    }
+    .width-switch button.is-active {
+      background: #15161a;
+      color: #fff;
+    }
+
+    .ticket {
+      width: {{ ticket_width_mm }}mm;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 4mm 3mm;
+      background: #fff;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+    }
+    {% if ticket_width_mm <= 58 %}
+    .ticket { font-size: 9.4px; padding: 3mm 2mm; }
+    {% endif %}
+
+    .center { text-align: center; }
+    .logo {
+      display: block;
+      width: auto;
+      max-width: min(56mm, 100%);
+      max-height: 26mm;
+      margin: 0 auto 2mm;
+    }
+    .store-name {
+      font-size: 1.35em;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+    }
+    .legal-name { font-weight: 700; text-transform: uppercase; }
+    .line { overflow-wrap: anywhere; }
+
+    /* Separadores del tiquete: "-----" y "=====" */
+    .rule {
+      height: 0;
+      margin: 6px 0;
+      border: 0;
+      border-top: 1px dashed var(--ink);
+    }
+    .rule.double {
+      height: 3px;
+      border-top: 1px dashed var(--ink);
+      border-bottom: 1px dashed var(--ink);
+    }
+
+    .doc-title { margin: 3px 0 0; font-size: 1.1em; font-weight: 800; }
+
+    .pair {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pair > span { min-width: 0; overflow-wrap: anywhere; }
+    .pair > span:last-child { text-align: right; }
+    .money { flex: none; white-space: nowrap; }
+
+    .section-title {
+      margin: 0 0 3px;
+      font-size: 1em;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .items-head { font-weight: 800; }
+    .item + .item { margin-top: 5px; }
+    .item-name { font-weight: 700; overflow-wrap: anywhere; }
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 1px;
+    }
+    .total-row span:last-child { flex: none; white-space: nowrap; }
+    .total-row.grand {
+      margin: 4px 0;
+      font-size: 1.3em;
+      font-weight: 800;
+    }
+
+    .note { overflow-wrap: anywhere; }
+    .warranty-term { font-size: 1.1em; font-weight: 800; }
+    .warranty {
+      font-size: 0.95em;
+      font-weight: 600;
+      white-space: pre-line;
+      overflow-wrap: break-word;
+    }
+
+    .status {
+      margin: 7px 0;
+      padding: 5px 6px;
+      border: 2px solid var(--ink);
+      font-size: 1.05em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .status small {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.82em;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    @page {
+      size: {{ ticket_width_mm }}mm auto;
+      margin: 0;
+    }
+    @media print {
+      body {
+        padding: 0;
+        background: #fff;
+        font-size: {% if ticket_width_mm <= 58 %}9.4px{% else %}11px{% endif %};
+      }
+      .screen-actions { display: none !important; }
+      /* La térmica no imprime todo el rollo: 72 de 80 mm y 48 de 58 mm. En
+         porcentaje, para que sirva aunque el controlador escale la página. */
+      .ticket {
+        width: {% if ticket_width_mm <= 58 %}82%{% else %}88%{% endif %};
+        max-width: {% if ticket_width_mm <= 58 %}47.5mm{% else %}70.4mm{% endif %};
+        margin: 0;
+        padding: 2mm 1mm;
+        font-size: {% if ticket_width_mm <= 58 %}8.8px{% else %}10px{% endif %};
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-actions">
+    <button type="button" class="primary" id="btn-print-receipt">Imprimir térmica</button>
+    <a class="action-link" href="/apartados">Volver a apartados</a>
+    <div class="width-switch" role="group" aria-label="Ancho del ticket">
+      <button type="button" data-ticket-width="58" class="{{ 'is-active' if ticket_width_mm == 58 }}" aria-pressed="{{ 'true' if ticket_width_mm == 58 else 'false' }}">58 mm</button>
+      <button type="button" data-ticket-width="80" class="{{ 'is-active' if ticket_width_mm == 80 }}" aria-pressed="{{ 'true' if ticket_width_mm == 80 else 'false' }}">80 mm</button>
+    </div>
+    <button type="button" id="btn-close-receipt">Cerrar</button>
+  </div>
+
+  <article class="ticket">
+    <header class="center">
+      {% if ticket_logo %}<img class="logo" src="{{ ticket_logo }}" alt="{{ store.name }}">{% endif %}
+      <div class="store-name">{{ store.name }}</div>
+      {% if legal_name %}<div class="line legal-name">{{ legal_name }}</div>{% endif %}
+      {% if tax_id %}<div class="line">NIT. {{ tax_id }}</div>{% endif %}
+      {% if store.address %}<div class="line">{{ store.address }}</div>{% endif %}
+      {% if store.phone %}<div class="line">Tel. {{ store.phone }}</div>{% endif %}
+    </header>
+
+    <hr class="rule">
+
+    <div class="pair"><span>FECHA. {{ created_local.strftime('%Y-%m-%d') }}</span><span class="money">Hr. {{ created_local.strftime('%H:%M') }}</span></div>
+    <h2 class="doc-title center">RECIBO DE SEPARADO <span class="money">No. {{ layaway.number }}</span></h2>
+
+    {% if layaway.status != 'activo' %}
+    <div class="status">
+      {{ layaway.status_label }}
+      {% if layaway.sale_receipt_number %}<small>Venta {{ layaway.sale_receipt_number }}</small>{% endif %}
+      {% if layaway.credit_balance > 0 %}<small>Saldo para accesorios: {{ layaway.credit_balance|cop }}</small>{% endif %}
+      {% if layaway.close_reason %}<small>{{ layaway.close_reason }}</small>{% endif %}
+    </div>
+    {% endif %}
+
+    <hr class="rule">
+
+    {% if layaway.person %}
+    <div class="line">CLIENTE. <strong>{{ layaway.person.full_name }}</strong> - {{ layaway.person.document_type }} {{ layaway.person.document_number }}</div>
+    {% if layaway.person.phone %}<div class="line">Tel. {{ layaway.person.phone }}</div>{% endif %}
+    {% endif %}
+    <div class="line">Atendió. {{ layaway.created_by_name or '—' }}</div>
+
+    <hr class="rule double">
+    <h3 class="section-title">Equipo separado</h3>
+    {% if layaway.device %}
+    <div class="item-name">{{ layaway.device.title }}</div>
+    <div class="line">{{ layaway.device_serial_label or 'IMEI' }} {{ layaway.device.imei }}</div>
+    {% if layaway.device.color or layaway.device.memory_gb %}<div class="line">{{ layaway.device.color or '' }}{% if layaway.device.color and layaway.device.memory_gb %} · {% endif %}{% if layaway.device.memory_gb %}{{ layaway.device.memory_gb }} GB{% endif %}</div>{% endif %}
+    {% endif %}
+
+    <hr class="rule">
+    <div class="totals">
+      <div class="total-row"><span>Precio de venta</span><span>{{ layaway.agreed_price|cop }}</span></div>
+      <div class="total-row"><span>Abono</span><span>-{{ layaway.deposit_amount|cop }}</span></div>
+      {% if layaway.trade_in_value > 0 %}
+      <div class="total-row"><span>Equipo que entrega (estimado)</span><span>-{{ layaway.trade_in_value|cop }}</span></div>
+      <div class="line">{{ layaway.trade_in_description }}</div>
+      {% endif %}
+      <div class="total-row grand"><span>FALTA</span><span>{{ layaway.balance|cop }}</span></div>
+    </div>
+
+    <hr class="rule">
+    <h3 class="section-title">Abono recibido en</h3>
+    {% if layaway.payment_breakdown %}
+    {% for method, amount in layaway.payment_breakdown.items() %}
+    <div class="total-row"><span>{{ method|payment_label }}</span><span>{{ amount|cop }}</span></div>
+    {% endfor %}
+    {% else %}
+    <div class="total-row"><span>{{ layaway.payment_method|payment_label }}</span><span>{{ layaway.deposit_amount|cop }}</span></div>
+    {% endif %}
+
+    {% if layaway.notes %}
+    <hr class="rule">
+    <div class="note">Observaciones. {{ layaway.notes }}</div>
+    {% endif %}
+
+    <hr class="rule double">
+    <div class="warranty-term">SEPARADO HASTA: {{ expires_local.strftime('%Y-%m-%d %H:%M') }}</div>
+    <div class="warranty">El equipo queda separado por {{ layaway_days }} días. Si en esa fecha no se ha completado el pago, vuelve a estar disponible para la venta.
+No se hace devolución de dinero: el abono queda como saldo para accesorios.{% if layaway.trade_in_value > 0 %}
+El valor del equipo que entrega el cliente es estimado y se confirma al revisarlo.{% endif %}</div>
+
+    <hr class="rule double">
+    <footer class="center">
+      <strong>CONSERVE ESTE RECIBO</strong>
+      <div>Preséntelo para retirar el equipo.</div>
+      <div>MONSTER POS</div>
+    </footer>
+  </article>
+
+  <script src="/js/receipt.js" defer></script>
+</body>
+</html>

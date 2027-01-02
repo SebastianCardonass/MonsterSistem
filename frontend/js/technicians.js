@@ -113,7 +113,7 @@
       });
       return;
     }
-    const result = await App.fire({
+    const result = await App.formFire({
       title: editing ? 'Editar técnico' : 'Nuevo técnico',
       html: technicianForm(technician),
       width: 600,
@@ -144,17 +144,16 @@
           is_active: el('tech-active').checked,
         };
       },
+    }, function (value) {
+      if (editing) {
+        return App.api('/api/technicians/' + technician.id, { method: 'PUT', body: value });
+      } else {
+        return App.api('/api/technicians', { method: 'POST', body: value });
+      }
     });
 
     if (!result.isConfirmed || !result.value) return;
-    App.loading(editing ? 'Guardando técnico…' : 'Creando técnico…');
     try {
-      if (editing) {
-        await App.api('/api/technicians/' + technician.id, { method: 'PUT', body: result.value });
-      } else {
-        await App.api('/api/technicians', { method: 'POST', body: result.value });
-      }
-      App.closeLoading();
       App.toast(editing ? 'Técnico actualizado.' : 'Técnico creado.', 'success');
       await loadTechnicians();
     } catch (error) {
@@ -271,7 +270,7 @@
 
   async function openRepairModal(repair) {
     const editing = !!repair;
-    const result = await App.fire({
+    const result = await App.formFire({
       title: editing ? 'Editar tipo de reparación' : 'Nuevo tipo de reparación',
       html: repairForm(repair),
       width: 620,
@@ -302,17 +301,16 @@
           is_active: el('repair-type-active').checked,
         };
       },
+    }, function (value) {
+      if (editing) {
+        return App.api('/api/repair-types/' + repair.id, { method: 'PUT', body: value });
+      } else {
+        return App.api('/api/repair-types', { method: 'POST', body: value });
+      }
     });
 
     if (!result.isConfirmed || !result.value) return;
-    App.loading(editing ? 'Guardando tipo…' : 'Creando tipo…');
     try {
-      if (editing) {
-        await App.api('/api/repair-types/' + repair.id, { method: 'PUT', body: result.value });
-      } else {
-        await App.api('/api/repair-types', { method: 'POST', body: result.value });
-      }
-      App.closeLoading();
       App.toast(editing ? 'Tipo actualizado.' : 'Tipo creado.', 'success');
       await loadRepairTypes();
     } catch (error) {

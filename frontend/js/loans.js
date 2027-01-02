@@ -316,6 +316,7 @@
   // Acciones
   // -----------------------------------------------------------------------
   async function runLoanAction(action, loan) {
+    let saved = false;
     let path = null;
     let body = null;
     let done = '';
@@ -347,7 +348,7 @@
       await openPayModal(loan);
       return;
     } else if (action === 'cancel') {
-      const result = await App.fire({
+      const result = await App.formFire({
         icon: 'warning',
         title: 'Cancelar préstamo',
         html: '<p class="small">Solo se pueden cancelar préstamos pendientes de recepción. Los ítems volverán al origen.</p>',
@@ -367,18 +368,21 @@
           }
           return reason;
         },
+      }, function (reason) {
+        return App.api('/api/loans/' + loan.id + '/cancel', { method: 'POST', body: { reason: reason } });
       });
       if (!result.isConfirmed) return;
-      path = '/api/loans/' + loan.id + '/cancel';
-      body = { reason: result.value };
+      saved = true;
       done = 'Préstamo cancelado.';
     }
 
-    if (!path) return;
-    App.loading('Actualizando préstamo…');
+    if (!path && !saved) return;
     try {
-      await App.api(path, { method: 'POST', body: body });
-      App.closeLoading();
+      if (!saved) {
+        App.loading('Actualizando préstamo…');
+        await App.api(path, { method: 'POST', body: body });
+        App.closeLoading();
+      }
       App.toast(done, 'success');
       await loadLoans();
       await openDetail(loan.id);
@@ -415,7 +419,7 @@
       return;
     }
 
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Cobrar préstamo',
       html: [
         '<div class="stack">',
@@ -499,17 +503,17 @@
         }
         return body;
       },
+    }, function (value) {
+      return App.api('/api/loans/' + loan.id + '/pay', {
+        method: 'POST',
+        body: value,
+      });
     });
 
     if (!result.isConfirmed) return;
 
-    App.loading('Registrando pago…');
     try {
-      const paid = await App.api('/api/loans/' + loan.id + '/pay', {
-        method: 'POST',
-        body: result.value,
-      });
-      App.closeLoading();
+      const paid = result.saved;
       const receiptUrl = paid.sale_id ? '/ventas/' + paid.sale_id + '/comprobante' : null;
       const success = await App.fire({
         icon: 'success',
@@ -663,7 +667,7 @@
 
   async function searchPeople(term) {
     try {
-      const people = await App.api('/api/people?limit=20' + (term ? '&search=' + encodeURIComponent(term) : ''));
+      const people = await App.api('/api/people?limit=20&store_id=' + (storeId() || '') + (term ? '&search=' + encodeURIComponent(term) : ''));
       renderPersonResults(people);
     } catch (error) {
       if (error.status !== 401) renderPersonResults([]);
@@ -1003,12 +1007,11 @@
         const button = event.target.closest('button[data-person-id]');
         if (!button || !local.draft) return;
         const personId = Number(button.getAttribute('data-person-id'));
-        App.api('/api/people?limit=50').then(function (people) {
-          const person = people.find(function (item) { return item.id === personId; });
-          if (!person) return;
+        App.api('/api/people/' + personId).then(function (person) {
+          if (!local.draft) return;
           local.draft.person = person;
           renderSelectedPerson();
-        }).catch(function () { /* silencio */ });
+        }).catch(App.showError);
       });
     }
     const selected = el('loan-selected-person');
@@ -1128,7 +1131,7 @@
     local.options = options;
     local.draft = { type: 'persona', destinationId: '', person: null, items: [] };
 
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Nuevo préstamo',
       html: loanForm(options),
       width: 760,
@@ -1228,14 +1231,14 @@
         }
         return payload;
       },
+    }, function (value) {
+      return App.api('/api/loans', { method: 'POST', body: value });
     });
 
     if (!result.isConfirmed || !result.value) return;
 
-    App.loading('Registrando préstamo…');
     try {
-      const loan = await App.api('/api/loans', { method: 'POST', body: result.value });
-      App.closeLoading();
+      const loan = result.saved;
       App.toast('Préstamo registrado.', 'success');
       await loadLoans();
       await openDetail(loan.id);

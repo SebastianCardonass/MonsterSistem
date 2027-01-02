@@ -158,6 +158,9 @@ def reactivate_device(
     previous_store_id = int(device.store_id)
     for key, value in fields.items():
         setattr(device, key, value)
+    # Es una compra nueva: los arreglos del ingreso anterior ya no cuentan.
+    device.repair_cost = 0
+    device.cost_pending = bool(fields.get("cost_pending", False))
     device.store_id = store_id
     device.status = "en_stock"
     device.photos_requested_at = datetime.now(timezone.utc)

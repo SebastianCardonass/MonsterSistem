@@ -63,6 +63,7 @@ CREATE TABLE stores (
     email           VARCHAR(150),
     timezone        VARCHAR(60)  NOT NULL DEFAULT 'America/Bogota',
     is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
+    inventory_without_expense BOOLEAN NOT NULL DEFAULT FALSE,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     deleted_at      TIMESTAMPTZ,
@@ -82,6 +83,7 @@ CREATE TABLE users (
     phone           VARCHAR(30),
     is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
     can_personal_expenses BOOLEAN  NOT NULL DEFAULT FALSE,
+    can_delete_devices BOOLEAN     NOT NULL DEFAULT FALSE,
     last_login_at   TIMESTAMPTZ,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -110,6 +112,8 @@ CREATE INDEX user_stores_store_idx ON user_stores (store_id);
 -- Personas (vendedores de usados, compradores, prestatarios)
 CREATE TABLE people (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- Tienda dueña del cliente. NULL = proveedor compartido entre tiendas.
+    store_id        BIGINT       REFERENCES stores(id) ON DELETE RESTRICT,
     document_type   VARCHAR(5)   NOT NULL DEFAULT 'CC',
     document_number VARCHAR(20)  NOT NULL,
     first_name      VARCHAR(100) NOT NULL,
@@ -123,12 +127,15 @@ CREATE TABLE people (
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     deleted_at      TIMESTAMPTZ,
-    CONSTRAINT people_document_unique UNIQUE (document_number),
     CONSTRAINT people_document_type_chk CHECK (document_type IN ('CC', 'CE', 'NIT', 'PAS')),
     CONSTRAINT people_document_chk CHECK (btrim(document_number) <> ''),
     CONSTRAINT people_name_chk CHECK (btrim(first_name) <> '' AND btrim(last_name) <> '')
 );
 
+CREATE UNIQUE INDEX people_store_document_unique
+    ON people (store_id, document_number) WHERE store_id IS NOT NULL AND deleted_at IS NULL;
+CREATE UNIQUE INDEX people_shared_document_unique
+    ON people (document_number) WHERE store_id IS NULL AND deleted_at IS NULL;
 CREATE INDEX people_name_idx ON people (lower(first_name), lower(last_name));
 CREATE INDEX people_is_supplier_idx ON people (is_supplier) WHERE deleted_at IS NULL;
 CREATE INDEX people_is_customer_idx ON people (is_customer) WHERE deleted_at IS NULL;
@@ -197,6 +204,9 @@ CREATE TABLE devices (
     repair_type_id  BIGINT,
     sim_type        VARCHAR(10)  CHECK (sim_type IS NULL OR sim_type IN ('fisica', 'digital')),
     debt_pending    BOOLEAN      NOT NULL DEFAULT FALSE,
+    skip_expense    BOOLEAN      NOT NULL DEFAULT FALSE,
+    cost_pending    BOOLEAN      NOT NULL DEFAULT FALSE,
+    repair_cost     NUMERIC(12,2) NOT NULL DEFAULT 0,
     supplier_id     BIGINT REFERENCES people(id) ON DELETE SET NULL,
     supplier_name   VARCHAR(150),
     sku             VARCHAR(60),
@@ -212,9 +222,12 @@ CREATE TABLE devices (
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     deleted_at      TIMESTAMPTZ,
+    deleted_by      BIGINT REFERENCES users(id) ON DELETE RESTRICT,
+    delete_reason   TEXT,
+    delete_keeps_expense BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT devices_imei_chk CHECK (imei ~ '^[0-9]{15}$' OR imei ~ '^(TAB|REL|LAP)-[0-9]{6}$'),
     CONSTRAINT devices_condition_chk CHECK (condition IN ('nuevo', 'exhibicion', 'recibido')),
-    CONSTRAINT devices_status_chk CHECK (status IN ('en_stock', 'en_servicio', 'prestado', 'vendido')),
+    CONSTRAINT devices_status_chk CHECK (status IN ('en_stock', 'apartado', 'en_servicio', 'prestado', 'vendido')),
     CONSTRAINT devices_prices_chk CHECK (purchase_price >= 0 AND sale_price >= 0),
     CONSTRAINT devices_battery_chk CHECK (battery_percent IS NULL OR battery_percent BETWEEN 0 AND 100),
     CONSTRAINT devices_memory_chk CHECK (memory_gb IS NULL OR memory_gb > 0),
@@ -239,6 +252,8 @@ CREATE INDEX devices_repair_pending_idx ON devices (store_id)
     WHERE repair_pending AND deleted_at IS NULL;
 CREATE INDEX devices_debt_pending_idx ON devices (store_id)
     WHERE debt_pending AND deleted_at IS NULL;
+CREATE INDEX devices_cost_pending_idx ON devices (store_id)
+    WHERE cost_pending AND deleted_at IS NULL;
 
 CREATE INDEX devices_photos_requested_idx ON devices (store_id)
     WHERE photos_requested_at IS NOT NULL AND deleted_at IS NULL;
@@ -476,6 +491,8 @@ CREATE TABLE sales (
     debt_pending_total  NUMERIC(12,2) NOT NULL DEFAULT 0,
     trade_in_total      NUMERIC(12,2) NOT NULL DEFAULT 0,
     trade_in_purchase_id BIGINT REFERENCES purchases(id) ON DELETE SET NULL,
+    layaway_id          BIGINT,
+    deposit_total       NUMERIC(12,2) NOT NULL DEFAULT 0,
     status              VARCHAR(20)  NOT NULL DEFAULT 'completada',
     cancellation_reason TEXT,
     cancelled_by        BIGINT REFERENCES users(id) ON DELETE RESTRICT,
@@ -488,6 +505,7 @@ CREATE TABLE sales (
     CONSTRAINT sales_status_chk CHECK (status IN ('completada', 'anulada')),
     CONSTRAINT sales_money_chk CHECK (subtotal >= 0 AND discount >= 0 AND total >= 0),
     CONSTRAINT sales_gift_chk CHECK (gift_total >= 0 AND debt_pending_total >= 0),
+    CONSTRAINT sales_deposit_chk CHECK (deposit_total >= 0),
     CONSTRAINT sales_total_chk CHECK (total = subtotal - discount),
     CONSTRAINT sales_receipt_unique UNIQUE (store_id, receipt_number),
     CONSTRAINT sales_cancelled_chk CHECK (
@@ -599,6 +617,8 @@ CREATE TABLE maintenance_orders (
     customer_charge NUMERIC(12,2) NOT NULL DEFAULT 0,
     payment_method  VARCHAR(20),
     cash_movement_id BIGINT,
+    cost_source     VARCHAR(10),
+    cost_movement_id BIGINT,
     warranty_intake BOOLEAN      NOT NULL DEFAULT FALSE,
     added_to_inventory BOOLEAN   NOT NULL DEFAULT FALSE,
     created_by      BIGINT       NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
@@ -607,6 +627,7 @@ CREATE TABLE maintenance_orders (
     CONSTRAINT maintenance_status_chk CHECK (status IN ('en_servicio', 'devuelto', 'cancelado')),
     CONSTRAINT maintenance_hours_chk CHECK (estimated_hours > 0),
     CONSTRAINT maintenance_cost_chk CHECK (cost >= 0),
+    CONSTRAINT maintenance_cost_source_chk CHECK (cost_source IS NULL OR cost_source IN ('plante', 'caja')),
     CONSTRAINT maintenance_customer_charge_chk CHECK (customer_charge >= 0),
     CONSTRAINT maintenance_serial_kind_chk CHECK (serial_kind IN ('imei', 'serial', 'codigo')),
     CONSTRAINT maintenance_payment_chk CHECK (
@@ -814,6 +835,10 @@ ALTER TABLE maintenance_orders
     ADD CONSTRAINT maintenance_cash_movement_fk
     FOREIGN KEY (cash_movement_id) REFERENCES cash_movements(id) ON DELETE RESTRICT;
 
+ALTER TABLE maintenance_orders
+    ADD CONSTRAINT maintenance_cost_movement_fk
+    FOREIGN KEY (cost_movement_id) REFERENCES cash_movements(id) ON DELETE RESTRICT;
+
 -- ---------------------------------------------------------------------------
 -- Deudas por objeto de inventario y abonos individuales
 -- ---------------------------------------------------------------------------
@@ -1015,7 +1040,31 @@ CREATE TABLE warranty_claims (
     created_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     deleted_at              TIMESTAMPTZ,
+    charge_amount           NUMERIC(12,2) NOT NULL DEFAULT 0,
+    charge_reason           VARCHAR(300),
+    charge_payment_method   VARCHAR(20),
+    charge_payment_breakdown JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    charged_at              TIMESTAMPTZ,
+    charged_by              BIGINT       REFERENCES users(id) ON DELETE RESTRICT,
+    responsible             VARCHAR(12),
+    local_cost              NUMERIC(12,2) NOT NULL DEFAULT 0,
+    local_cost_source       VARCHAR(10),
+    local_cost_at           TIMESTAMPTZ,
+    local_cost_by           BIGINT       REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT warranty_claims_responsible_chk CHECK (
+        responsible IS NULL OR responsible IN ('local', 'cliente', 'compartido')
+    ),
+    CONSTRAINT warranty_claims_local_cost_chk CHECK (
+        local_cost = 0
+        OR (local_cost > 0 AND local_cost_at IS NOT NULL
+            AND local_cost_source IS NOT NULL AND local_cost_source IN ('plante', 'caja'))
+    ),
     CONSTRAINT warranty_claims_number_unique UNIQUE (store_id, claim_number),
+    CONSTRAINT warranty_claims_charge_chk CHECK (
+        charge_amount = 0
+        OR (charge_amount > 0 AND charge_reason IS NOT NULL
+            AND charge_payment_method IN ('efectivo', 'transferencia', 'tarjeta', 'mixto'))
+    ),
     CONSTRAINT warranty_claims_status_chk CHECK (
         status IN ('recibida', 'en_reparacion', 'lista', 'entregado', 'cambiado', 'anulado')
     ),
@@ -1054,6 +1103,52 @@ CREATE INDEX warranty_claims_sale_idx
 CREATE UNIQUE INDEX warranty_claims_open_device_unique
     ON warranty_claims (device_id)
     WHERE status IN ('recibida', 'en_reparacion', 'lista') AND deleted_at IS NULL;
+
+-- ---------------------------------------------------------------------------
+-- Apartados
+-- ---------------------------------------------------------------------------
+CREATE TABLE layaways (
+    id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    store_id                BIGINT        NOT NULL REFERENCES stores(id) ON DELETE RESTRICT,
+    device_id               BIGINT        NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+    person_id               BIGINT        NOT NULL REFERENCES people(id) ON DELETE RESTRICT,
+    agreed_price            NUMERIC(12,2) NOT NULL,
+    deposit_amount          NUMERIC(12,2) NOT NULL,
+    payment_method          VARCHAR(20)   NOT NULL,
+    payment_breakdown       JSONB         NOT NULL DEFAULT '{}'::jsonb,
+    trade_in_description    VARCHAR(200),
+    trade_in_value          NUMERIC(12,2) NOT NULL DEFAULT 0,
+    notes                   TEXT,
+    status                  VARCHAR(20)   NOT NULL DEFAULT 'activo',
+    expires_at              TIMESTAMPTZ   NOT NULL,
+    sale_id                 BIGINT        REFERENCES sales(id) ON DELETE RESTRICT,
+    closed_at               TIMESTAMPTZ,
+    closed_by               BIGINT        REFERENCES users(id) ON DELETE RESTRICT,
+    close_reason            VARCHAR(300),
+    created_by              BIGINT        NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    updated_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    CONSTRAINT layaways_status_chk CHECK (
+        status IN ('activo', 'completado', 'vencido', 'cancelado', 'anulado')
+    ),
+    CONSTRAINT layaways_payment_chk CHECK (
+        payment_method IN ('efectivo', 'transferencia', 'tarjeta', 'mixto')
+    ),
+    CONSTRAINT layaways_money_chk CHECK (
+        deposit_amount > 0 AND trade_in_value >= 0
+        AND deposit_amount + trade_in_value <= agreed_price
+    )
+);
+
+CREATE UNIQUE INDEX layaways_active_device_unique
+    ON layaways (device_id) WHERE status = 'activo';
+CREATE INDEX layaways_store_idx ON layaways (store_id, status, created_at DESC);
+CREATE INDEX layaways_expires_idx ON layaways (expires_at) WHERE status = 'activo';
+
+ALTER TABLE sales
+    ADD CONSTRAINT sales_layaway_fk
+    FOREIGN KEY (layaway_id) REFERENCES layaways(id) ON DELETE RESTRICT;
+CREATE INDEX sales_layaway_idx ON sales (layaway_id) WHERE layaway_id IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- Alertas y auditoría
@@ -1139,6 +1234,7 @@ CREATE TRIGGER trg_people_updated_at BEFORE UPDATE ON people FOR EACH ROW EXECUT
 CREATE TRIGGER trg_categories_updated_at BEFORE UPDATE ON categories FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_catalog_products_updated_at BEFORE UPDATE ON catalog_products FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_devices_updated_at BEFORE UPDATE ON devices FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER trg_layaways_updated_at BEFORE UPDATE ON layaways FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_settings_updated_at BEFORE UPDATE ON settings FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_invoice_sequences_updated_at BEFORE UPDATE ON invoice_sequences FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_stock_levels_updated_at BEFORE UPDATE ON stock_levels FOR EACH ROW EXECUTE FUNCTION set_updated_at();

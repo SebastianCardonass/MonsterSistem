@@ -224,6 +224,14 @@
       '    <input type="checkbox" id="user-personal" ' + (editing && user.can_personal_expenses ? 'checked' : '') + (self ? ' disabled' : '') + '>',
       '    <label for="user-personal">Puede registrar gastos y deudas del negocio (que pueden restar del plante)</label>',
       '  </div>',
+      superAdmin
+        ? [
+            '  <div class="form-group span-2 checkbox-row" id="user-delete-wrap" hidden>',
+            '    <input type="checkbox" id="user-delete-devices" ' + (editing && user.role === 'administrador' && user.can_delete_devices ? 'checked' : '') + '>',
+            '    <label for="user-delete-devices">Puede borrar equipos del inventario (siempre con el motivo)</label>',
+            '  </div>',
+          ].join('')
+        : '',
       '</div>',
     ].join('');
   }
@@ -235,6 +243,7 @@
     const isSuper = role.value === 'superadministrador';
     store.disabled = isSuper || role.disabled;
     if (isSuper) store.value = '';
+    document.getElementById('user-delete-wrap').hidden = role.value !== 'administrador';
 
     // Solo un administrador puede tener varias tiendas, y la principal no se repite.
     const wrap = document.getElementById('user-extra-wrap');
@@ -259,7 +268,7 @@
       return;
     }
 
-    const result = await window.App.fire({
+    const result = await window.App.formFire({
       title: editing ? 'Editar usuario' : 'Nuevo usuario',
       html: userForm(user),
       width: 660,
@@ -321,6 +330,7 @@
           payload.role = role;
           payload.store_id = role === 'superadministrador' ? null : Number(storeId);
           if (role === 'administrador') {
+            payload.can_delete_devices = document.getElementById('user-delete-devices').checked;
             payload.extra_store_ids = Array.from(
               document.querySelectorAll('#user-extra-wrap input:checked')
             ).map(function (input) { return Number(input.value); })
@@ -346,18 +356,17 @@
 
         return payload;
       },
+    }, function (value) {
+      if (editing) {
+        return window.App.api('/api/users/' + user.id, { method: 'PUT', body: value });
+      } else {
+        return window.App.api('/api/users', { method: 'POST', body: value });
+      }
     });
 
     if (!result.isConfirmed || !result.value) return;
 
-    window.App.loading(editing ? 'Guardando usuario…' : 'Creando usuario…');
     try {
-      if (editing) {
-        await window.App.api('/api/users/' + user.id, { method: 'PUT', body: result.value });
-      } else {
-        await window.App.api('/api/users', { method: 'POST', body: result.value });
-      }
-      window.App.closeLoading();
       window.App.toast(editing ? 'Usuario actualizado.' : 'Usuario creado.', 'success');
       await loadUsers();
     } catch (error) {
@@ -367,7 +376,7 @@
   }
 
   async function resetPassword(user) {
-    const result = await window.App.fire({
+    const result = await window.App.formFire({
       title: 'Restablecer contraseña',
       html: [
         '<p class="small muted">Usuario: <strong>' + window.App.escapeHtml(user.email) + '</strong></p>',
@@ -403,16 +412,15 @@
         }
         return { new_password: next };
       },
+    }, function (value) {
+      return window.App.api('/api/users/' + user.id + '/reset-password', {
+        method: 'POST',
+        body: value,
+      });
     });
 
     if (!result.isConfirmed || !result.value) return;
-    window.App.loading('Restableciendo contraseña…');
     try {
-      await window.App.api('/api/users/' + user.id + '/reset-password', {
-        method: 'POST',
-        body: result.value,
-      });
-      window.App.closeLoading();
       window.App.toast('Contraseña restablecida.', 'success');
     } catch (error) {
       window.App.closeLoading();

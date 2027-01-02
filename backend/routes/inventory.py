@@ -127,6 +127,7 @@ def list_devices():
         category_id=query_int("category_id"),
         status=query_text("status"),
         search=query_text("search"),
+        cost_pending=query_flag("cost_pending", False),
         limit=max(1, min(limit, 500)),
     )
     return ok(rows)
@@ -169,6 +170,15 @@ def create_device():
     return ok(device, status=201)
 
 
+@inventory_bp.get("/devices/deleted")
+@login_required
+def list_deleted_devices():
+    actor = get_current_user()
+    require_permission(actor, "inventory")
+    db = get_db()
+    return ok(inventory_service.list_deleted_devices(db, actor, store_id=query_int("store_id")))
+
+
 @inventory_bp.get("/devices/<int:device_id>")
 @login_required
 def get_device(device_id: int):
@@ -192,6 +202,28 @@ def update_device(device_id: int):
     require_permission(actor, "inventory")
     db = get_db()
     device = inventory_service.update_device(db, actor, device_id, get_json_object())
+    db.commit()
+    return ok(device)
+
+
+@inventory_bp.post("/devices/<int:device_id>/delete")
+@login_required
+def delete_device(device_id: int):
+    actor = get_current_user()
+    require_permission(actor, "inventory")
+    db = get_db()
+    result = inventory_service.delete_device(db, actor, device_id, get_json_object())
+    db.commit()
+    return ok(result)
+
+
+@inventory_bp.put("/devices/<int:device_id>/cost")
+@login_required
+def set_pending_cost(device_id: int):
+    actor = get_current_user()
+    require_permission(actor, "inventory")
+    db = get_db()
+    device = inventory_service.set_pending_cost(db, actor, device_id, get_json_object())
     db.commit()
     return ok(device)
 

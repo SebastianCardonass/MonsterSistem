@@ -58,6 +58,10 @@ class Store(Base):
     email = Column(String(150))
     timezone = Column(String(60), nullable=False, server_default="America/Bogota")
     is_active = Column(Boolean, nullable=False, server_default="true")
+    # Lo activa el superadministrador: la tienda monta inventario sin gasto.
+    inventory_without_expense = Column(
+        Boolean, nullable=False, server_default="false", default=False
+    )
     created_at = _created_at()
     updated_at = _updated_at()
     deleted_at = _deleted_at()
@@ -76,6 +80,8 @@ class User(Base):
     phone = Column(String(30))
     is_active = Column(Boolean, nullable=False, server_default="true")
     can_personal_expenses = Column(Boolean, nullable=False, server_default="false")
+    # Lo asigna el superadministrador; solo aplica a administradores.
+    can_delete_devices = Column(Boolean, nullable=False, server_default="false", default=False)
     last_login_at = Column(DateTime(timezone=True))
     created_at = _created_at()
     updated_at = _updated_at()
@@ -114,6 +120,8 @@ class Person(Base):
     __tablename__ = "people"
 
     id = _id()
+    # Tienda dueña del cliente. NULL = proveedor compartido entre tiendas.
+    store_id = Column(BigInteger)
     document_type = Column(String(5), nullable=False, server_default="CC")
     document_number = Column(String(20), nullable=False)
     first_name = Column(String(100), nullable=False)
@@ -184,6 +192,12 @@ class Device(Base):
     repair_type_id = Column(BigInteger)
     sim_type = Column(String(10))
     debt_pending = Column(Boolean, nullable=False, server_default="false")
+    # Inventario montado sin gasto: su costo no se descuenta del plante.
+    skip_expense = Column(Boolean, nullable=False, server_default="false", default=False)
+    # Costo de compra sin definir: queda en 0 hasta que se registre.
+    cost_pending = Column(Boolean, nullable=False, server_default="false", default=False)
+    # Parte de purchase_price que viene de mantenimientos ya descontados.
+    repair_cost = Column(Numeric(12, 2), nullable=False, server_default="0")
     supplier_id = Column(BigInteger)
     supplier_name = Column(String(150))
     sku = Column(String(60))
@@ -199,6 +213,10 @@ class Device(Base):
     created_at = _created_at()
     updated_at = _updated_at()
     deleted_at = _deleted_at()
+    deleted_by = Column(BigInteger)
+    delete_reason = Column(Text)
+    # El equipo existió y se perdió: su costo sigue descontado del plante.
+    delete_keeps_expense = Column(Boolean, nullable=False, server_default="false", default=False)
 
 
 class DevicePhoto(Base):
@@ -371,6 +389,8 @@ class Sale(Base):
     debt_pending_total = Column(Numeric(12, 2), nullable=False, server_default="0")
     trade_in_total = Column(Numeric(12, 2), nullable=False, server_default="0")
     trade_in_purchase_id = Column(BigInteger)
+    layaway_id = Column(BigInteger)
+    deposit_total = Column(Numeric(12, 2), nullable=False, server_default="0")
     status = Column(String(20), nullable=False, server_default="completada")
     cancellation_reason = Column(Text)
     cancelled_by = Column(BigInteger)
@@ -456,6 +476,8 @@ class MaintenanceOrder(Base):
     customer_charge = Column(Numeric(12, 2), nullable=False, server_default="0")
     payment_method = Column(String(20))
     cash_movement_id = Column(BigInteger)
+    cost_source = Column(String(10))
+    cost_movement_id = Column(BigInteger)
     warranty_intake = Column(Boolean, nullable=False, server_default="false")
     added_to_inventory = Column(Boolean, nullable=False, server_default="false")
     created_by = Column(BigInteger, nullable=False)
@@ -758,10 +780,50 @@ class WarrantyClaim(Base):
     received_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     resolved_at = Column(DateTime(timezone=True))
     closed_at = Column(DateTime(timezone=True))
+    # Cobro al cliente por daño atribuible a su uso (aparte de la diferencia).
+    charge_amount = Column(Numeric(12, 2), nullable=False, server_default="0")
+    charge_reason = Column(String(300))
+    charge_payment_method = Column(String(20))
+    charge_payment_breakdown = Column(JSONB, nullable=False, server_default="{}")
+    charged_at = Column(DateTime(timezone=True))
+    charged_by = Column(BigInteger)
+    # Quién responde por el daño y, si es el local, de dónde salió el arreglo.
+    responsible = Column(String(12))
+    local_cost = Column(Numeric(12, 2), nullable=False, server_default="0")
+    local_cost_source = Column(String(10))
+    local_cost_at = Column(DateTime(timezone=True))
+    local_cost_by = Column(BigInteger)
     created_by = Column(BigInteger, nullable=False)
     created_at = _created_at()
     updated_at = _updated_at()
     deleted_at = _deleted_at()
+
+
+class Layaway(Base):
+    """Equipo apartado con un abono durante una semana."""
+
+    __tablename__ = "layaways"
+
+    id = _id()
+    store_id = Column(BigInteger, nullable=False)
+    device_id = Column(BigInteger, nullable=False)
+    person_id = Column(BigInteger, nullable=False)
+    agreed_price = Column(Numeric(12, 2), nullable=False)
+    deposit_amount = Column(Numeric(12, 2), nullable=False)
+    payment_method = Column(String(20), nullable=False)
+    payment_breakdown = Column(JSONB, nullable=False, server_default="{}")
+    trade_in_description = Column(String(200))
+    trade_in_value = Column(Numeric(12, 2), nullable=False, server_default="0")
+    notes = Column(Text)
+    status = Column(String(20), nullable=False, server_default="activo")
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    sale_id = Column(BigInteger)
+    closed_at = Column(DateTime(timezone=True))
+    closed_by = Column(BigInteger)
+    close_reason = Column(String(300))
+    created_by = Column(BigInteger, nullable=False)
+    created_at = _created_at()
+    updated_at = _updated_at()
 
 
 class AlertState(Base):

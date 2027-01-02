@@ -11,6 +11,7 @@ from models import Store, User, UserStore
 from utils.audit import log_audit
 from utils.auth import hash_password
 from utils.errors import ApiError
+from utils.permissions import can_delete_devices
 from utils.store_access import extra_store_ids, in_store
 from utils.validations import (
     optional_text,
@@ -72,6 +73,21 @@ def _assert_can_manage(actor: User, target: User) -> None:
         raise ApiError("No tienes permisos para gestionar usuarios.", 403)
     if target.store_id != actor.store_id or target.role != "vendedor":
         raise ApiError("Solo puedes gestionar vendedores de tu propia tienda.", 403)
+
+
+def _save_delete_permission(actor: User, target: User, data: dict[str, Any]) -> None:
+    """Permiso para borrar equipos: solo lo cambia el superadministrador."""
+    if "can_delete_devices" in data:
+        wanted = parse_bool(data.get("can_delete_devices"), False)
+        if actor.role != "superadministrador":
+            if wanted != can_delete_devices(target):
+                raise ApiError(
+                    "Solo el superadministrador puede decidir quién borra equipos.", 403
+                )
+        else:
+            target.can_delete_devices = wanted
+    if target.role != "administrador":
+        target.can_delete_devices = False
 
 
 def _active_superadmins(db: Session, exclude_id: Optional[int] = None) -> int:
@@ -163,6 +179,7 @@ def create_user(db: Session, actor: User, data: dict[str, Any]) -> User:
         is_active=True,
         can_personal_expenses=parse_bool(data.get("can_personal_expenses"), False),
     )
+    _save_delete_permission(actor, user, data)
     db.add(user)
     db.flush()
     if actor.role == "superadministrador" and data.get("extra_store_ids"):
@@ -248,6 +265,7 @@ def update_user(db: Session, actor: User, target: User, data: dict[str, Any]) ->
         target.can_personal_expenses = parse_bool(
             data.get("can_personal_expenses"), target.can_personal_expenses
         )
+    _save_delete_permission(actor, target, data)
 
     log_audit(
         db,

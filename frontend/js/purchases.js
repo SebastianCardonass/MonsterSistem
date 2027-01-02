@@ -136,7 +136,7 @@
   async function searchPeople() {
     const term = (el('person-search').value || '').trim();
     try {
-      const people = await App.api('/api/people?limit=20' + (term ? '&search=' + encodeURIComponent(term) : ''));
+      const people = await App.api('/api/people?limit=20&store_id=' + (storeId() || '') + (term ? '&search=' + encodeURIComponent(term) : ''));
       renderPersonResults(people);
     } catch (error) {
       if (error.status !== 401) renderPersonResults([]);
@@ -144,7 +144,7 @@
   }
 
   function newPersonForm() {
-    App.fire({
+    App.formFire({
       title: 'Registrar persona',
       width: 640,
       html: [
@@ -216,12 +216,12 @@
           notes: (el('person-notes').value || '').trim(),
         };
       },
+    }, function (value) {
+      return App.api('/api/people', { method: 'POST', body: Object.assign({ store_id: storeId() }, value) });
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading('Registrando persona…');
       try {
-        const person = await App.api('/api/people', { method: 'POST', body: result.value });
-        App.closeLoading();
+        const person = result.saved;
         local.person = person;
         renderSelectedPerson();
         el('person-results').innerHTML = '';
@@ -932,6 +932,11 @@
 
     try {
       await App.initStorePicker('page-store', function () {
+        // Las personas son de cada tienda: la elegida no sirve en la otra.
+        local.person = null;
+        renderSelectedPerson();
+        el('person-results').innerHTML = '';
+        el('person-search').value = '';
         loadPurchases().catch(App.showError);
       });
       await loadCategories();

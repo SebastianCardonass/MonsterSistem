@@ -45,6 +45,7 @@ from routes import register_blueprints  # noqa: E402
 from services import (  # noqa: E402
     device_photo_service,
     invoice_service,
+    layaway_service,
     maintenance_service,
     sales_service,
     warranty_service,
@@ -94,6 +95,10 @@ def create_app() -> Flask:
 
     init_database(app)
     register_blueprints(app)
+
+    @app.before_request
+    def watch_layaways():
+        layaway_service.start_expiry_worker()
 
     # ------------------------------------------------------------------
     # CSRF double-submit para métodos que modifican estado.
@@ -280,6 +285,22 @@ def create_app() -> Flask:
             get_db(), actor, sale_id, width_override=query_int("width")
         )
         response = make_response(render_template("receipt.html", **payload))
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        return response
+
+    @app.get("/apartados")
+    def layaways_page():
+        return _send_page("layaways.html")
+
+    @app.get("/apartados/<int:layaway_id>/recibo")
+    def layaway_receipt(layaway_id: int):
+        actor = get_current_user()
+        if actor is None:
+            return redirect("/login")
+        payload = layaway_service.get_receipt_payload(
+            get_db(), actor, layaway_id, width_override=query_int("width")
+        )
+        response = make_response(render_template("layaway_receipt.html", **payload))
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
         return response
 

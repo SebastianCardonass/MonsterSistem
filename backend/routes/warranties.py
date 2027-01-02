@@ -126,6 +126,54 @@ def cancel_claim(claim_id: int):
     return ok(claim)
 
 
+@warranties_bp.post("/<int:claim_id>/charge")
+@login_required
+def charge_customer(claim_id: int):
+    actor = get_current_user()
+    _require(actor)
+    db = get_db()
+    claim = warranty_service.charge_customer(db, actor, claim_id, get_json_object())
+    db.commit()
+    warranty_service.notify_charge(db, claim)
+    return ok(claim)
+
+
+@warranties_bp.post("/<int:claim_id>/charge/void")
+@login_required
+def void_charge(claim_id: int):
+    actor = get_current_user()
+    require_permission(actor, "sales_cancel")
+    db = get_db()
+    claim = warranty_service.void_charge(db, actor, claim_id)
+    db.commit()
+    return ok(claim)
+
+
+@warranties_bp.post("/<int:claim_id>/responsible")
+@login_required
+def set_responsible(claim_id: int):
+    actor = get_current_user()
+    _require(actor)
+    db = get_db()
+    data = get_json_object()
+    claim = warranty_service.set_responsible(db, actor, claim_id, data)
+    db.commit()
+    if data.get("charge"):
+        warranty_service.notify_charge(db, claim)
+    return ok(claim)
+
+
+@warranties_bp.post("/<int:claim_id>/local-cost/void")
+@login_required
+def void_local_cost(claim_id: int):
+    actor = get_current_user()
+    require_permission(actor, "sales_cancel")
+    db = get_db()
+    claim = warranty_service.void_local_cost(db, actor, claim_id)
+    db.commit()
+    return ok(claim)
+
+
 @warranties_bp.get("/<int:claim_id>/replacement-options")
 @login_required
 def replacement_options(claim_id: int):

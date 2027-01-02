@@ -21,8 +21,9 @@ from models import (
     Store,
     Technician,
     User,
+    WarrantyClaim,
 )
-from services import code_service
+from services import cash_service, code_service
 from services.device_identity import allows_generated_serial, resolve_serial
 from services.store_service import resolve_store_for_actor
 from utils.audit import log_audit
@@ -45,6 +46,7 @@ from utils.validations import (
 )
 
 MAINTENANCE_STATUSES = ("en_servicio", "devuelto", "cancelado")
+COST_SOURCES = ("plante", "caja")
 
 
 # ---------------------------------------------------------------------------
@@ -852,6 +854,12 @@ def return_maintenance(db: Session, actor: User, order_id: int, data: dict[str, 
         raise ApiError("Solo se pueden devolver órdenes en servicio.", 409, {"status": order.status})
     cost = to_money(data.get("cost", 0), "El costo")
     notes = optional_text(data, "notes", "Las notas", 2000)
+    cost_source = validate_choice(
+        str(data.get("cost_source") or "plante"),
+        COST_SOURCES,
+        "El origen del costo",
+        "cost_source",
+    )
     store = db.get(Store, order.store_id)
 
     device: Optional[Device] = None
@@ -868,11 +876,29 @@ def return_maintenance(db: Session, actor: User, order_id: int, data: dict[str, 
                 {"device_id": f"Estado actual: {device.status}."},
             )
 
+    if device is not None and cost > 0:
+        claim_number = db.scalar(
+            select(WarrantyClaim.claim_number).where(
+                WarrantyClaim.device_id == device.id,
+                WarrantyClaim.deleted_at.is_(None),
+                WarrantyClaim.status.in_(("recibida", "en_reparacion", "lista")),
+                WarrantyClaim.local_cost > 0,
+            )
+        )
+        if claim_number:
+            raise ApiError(
+                f"El costo de este arreglo ya se registró en la garantía {claim_number}. "
+                "Deja el costo en 0 para no descontarlo dos veces.",
+                409,
+                {"cost": "Ya registrado en la garantía."},
+            )
+
     returned_at = _now()
     was_pending = bool(device.repair_pending) if device is not None else False
     order.status = "devuelto"
     order.returned_at = returned_at
     order.cost = cost
+    order.cost_source = cost_source
     if notes:
         order.notes = notes
 
@@ -907,12 +933,36 @@ def return_maintenance(db: Session, actor: User, order_id: int, data: dict[str, 
             db.flush()
             order.cash_movement_id = cash_movement.id
 
+    cost_movement = None
+    if cost_source == "caja" and cost > 0:
+        title = (
+            f"{device.brand} {device.model}"
+            if device is not None
+            else f"{order.external_brand} {order.external_model}"
+        )
+        cost_movement = cash_service.add_movements(
+            db,
+            actor,
+            store,
+            movement_type="egreso",
+            concept=f"Mantenimiento #{order.id} · {title}",
+            method="efectivo",
+            breakdown=None,
+            total=cost,
+            reference_type="maintenance_cost",
+            reference_id=order.id,
+        )[0]
+        order.cost_movement_id = cost_movement.id
+
     if device is not None:
         device.status = "en_stock"
         device.repair_pending = False
         # El costo real de la reparación se suma al costo del equipo para que
         # el margen y el plante reflejen lo invertido.
         device.purchase_price = Decimal(str(device.purchase_price or 0)) + cost
+        # El plante descuenta el arreglo desde la orden (o la caja lo pagó), así
+        # que se aparta de lo que se resta como compra del equipo.
+        device.repair_cost = Decimal(str(device.repair_cost or 0)) + cost
         db.add(
             DeviceEvent(
                 device_id=device.id,
@@ -920,7 +970,8 @@ def return_maintenance(db: Session, actor: User, order_id: int, data: dict[str, 
                 user_id=actor.id,
                 event_type="retorno",
                 description=(
-                    f"Equipo devuelto del servicio técnico. Costo: {float(cost):.2f}."
+                    f"Equipo devuelto del servicio técnico. Costo: {float(cost):.2f}"
+                    + (f" (descontado de {'la caja del día' if cost_source == 'caja' else 'plante'})." if cost > 0 else ".")
                     + (" Reparación pendiente resuelta." if was_pending else "")
                     + (" Cobro externo registrado." if order.is_external else "")
                 ),
@@ -928,6 +979,7 @@ def return_maintenance(db: Session, actor: User, order_id: int, data: dict[str, 
                 event_metadata={
                     "maintenance_order_id": order.id,
                     "cost": str(cost),
+                    "cost_source": cost_source,
                     "returned_at": returned_at.isoformat(),
                     "repair_pending_cleared": was_pending,
                     "is_external": bool(order.is_external),
@@ -950,6 +1002,8 @@ def return_maintenance(db: Session, actor: User, order_id: int, data: dict[str, 
             "is_external": bool(order.is_external),
             "customer_charge": str(order.customer_charge or 0),
             "cash_movement_id": cash_movement.id if cash_movement else None,
+            "cost_source": cost_source,
+            "cost_movement_id": cost_movement.id if cost_movement else None,
         },
     )
     return serialize_maintenance_order(db, order)

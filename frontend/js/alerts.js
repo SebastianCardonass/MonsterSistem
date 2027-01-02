@@ -27,7 +27,7 @@
       return null;
     }
     try {
-      const summary = await App.api(App.withStoreQuery('/api/alerts/summary'));
+      const summary = await App.api(App.withStoreQuery('/api/alerts/summary'), { background: true });
       App.setAlertCount(summary ? summary.total : 0);
       return summary;
     } catch (error) {
@@ -121,8 +121,8 @@
     }, 160);
   }
 
-  function promptContact(alert) {
-    return App.fire({
+  function promptContact(alert, submit) {
+    return App.formFire({
       icon: 'question',
       title: 'Registrar contacto',
       html: '<p class="small muted">' + escape(alert.title) + '</p>' +
@@ -143,20 +143,19 @@
         }
         return note;
       },
-    }).then(function (result) {
-      if (!result.isConfirmed) return null;
-      return result.value;
+    }, submit).then(function (result) {
+      return !!result.isConfirmed;
     });
   }
 
-  function promptPostpone(alert) {
+  function promptPostpone(alert, submit) {
     const now = new Date();
     now.setMinutes(now.getMinutes() + 60);
     const pad = function (value) { return String(value).padStart(2, '0'); };
     const localValue = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) +
       'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
 
-    return App.fire({
+    return App.formFire({
       icon: 'question',
       title: 'Posponer alerta',
       html: [
@@ -193,24 +192,31 @@
           note: (document.getElementById('alert-postpone-note').value || '').trim(),
         };
       },
-    }).then(function (result) {
-      if (!result.isConfirmed) return null;
-      return result.value;
+    }, submit).then(function (result) {
+      return !!result.isConfirmed;
     });
   }
 
-  async function saveState(alert, status, extra) {
+  function sendState(alert, status, extra) {
     const body = Object.assign(
       { alert_type: alert.alert_type, alert_key: alert.alert_key, status: status },
       extra || {}
     );
+    return App.api('/api/alerts/state', { method: 'POST', body: body });
+  }
+
+  async function stateSaved() {
+    App.toast('Alerta actualizada.', 'success');
+    await refreshBadge();
+    reloadSoon();
+  }
+
+  async function saveState(alert, status, extra) {
     App.loading('Actualizando alerta…');
     try {
-      await App.api('/api/alerts/state', { method: 'POST', body: body });
+      await sendState(alert, status, extra);
       App.closeLoading();
-      App.toast('Alerta actualizada.', 'success');
-      await refreshBadge();
-      reloadSoon();
+      await stateSaved();
     } catch (error) {
       App.closeLoading();
       await App.showError(error);
@@ -229,18 +235,20 @@
 
     if (action === 'contact') {
       window.Swal.close();
-      promptContact(alert).then(function (note) {
-        if (note === null) return;
-        saveState(alert, 'contactado', { note: note });
+      promptContact(alert, function (note) {
+        return sendState(alert, 'contactado', { note: note });
+      }).then(function (saved) {
+        if (saved) stateSaved();
       });
       return;
     }
 
     if (action === 'postpone') {
       window.Swal.close();
-      promptPostpone(alert).then(function (payload) {
-        if (!payload) return;
-        saveState(alert, 'pospuesto', payload);
+      promptPostpone(alert, function (payload) {
+        return sendState(alert, 'pospuesto', payload);
+      }).then(function (saved) {
+        if (saved) stateSaved();
       });
       return;
     }

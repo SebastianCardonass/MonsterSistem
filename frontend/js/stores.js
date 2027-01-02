@@ -15,7 +15,7 @@
     if (!tbody) return;
 
     if (!stores.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><strong>Sin tiendas</strong>Crea la primera tienda para comenzar.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-state"><strong>Sin tiendas</strong>Crea la primera tienda para comenzar.</td></tr>';
       renderCount();
       return;
     }
@@ -25,10 +25,16 @@
         const status = store.is_active
           ? '<span class="badge badge-active">Activa</span>'
           : '<span class="badge badge-inactive">Inactiva</span>';
+        const freeInventory = store.inventory_without_expense
+          ? '<span class="badge badge-warning">Activado</span><br>'
+          : '';
         const contact = [store.phone, store.email].filter(Boolean).map(window.App.escapeHtml).join('<br>') || '<span class="muted">—</span>';
         return [
           '<tr>',
           '  <td><span class="cell-strong">' + window.App.escapeHtml(store.name) + '</span></td>',
+          '  <td>' + freeInventory +
+            '<button type="button" class="btn btn-ghost btn-sm" data-action="toggle-free-inventory" data-store-id="' + store.id + '">' +
+            (store.inventory_without_expense ? 'Quitar' : 'Permitir') + '</button></td>',
           '  <td><span class="badge">' + window.App.escapeHtml(store.code) + '</span></td>',
           '  <td>' + contact + '</td>',
           '  <td>' + (store.address ? window.App.escapeHtml(store.address) : '<span class="muted">—</span>') + '</td>',
@@ -38,6 +44,7 @@
           '    <div class="table-actions">',
           '      <button type="button" class="btn btn-ghost btn-sm" data-action="edit-store" data-store-id="' + store.id + '">Editar</button>',
           '      <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-store" data-store-id="' + store.id + '">' + (store.is_active ? 'Desactivar' : 'Activar') + '</button>',
+          '      <button type="button" class="btn btn-danger btn-sm" data-action="reset-store" data-store-id="' + store.id + '">Borrar inventario y ventas</button>',
           '      <button type="button" class="btn btn-danger btn-sm" data-action="delete-store" data-store-id="' + store.id + '">Eliminar</button>',
           '    </div>',
           '  </td>',
@@ -99,7 +106,7 @@
 
   async function openStoreModal(store) {
     const editing = !!store;
-    const result = await window.App.fire({
+    const result = await window.App.formFire({
       title: editing ? 'Editar tienda' : 'Nueva tienda',
       html: storeForm(store),
       width: 620,
@@ -140,18 +147,17 @@
         if (editing) payload.is_active = document.getElementById('store-active').checked;
         return payload;
       },
+    }, function (value) {
+      if (editing) {
+        return window.App.api('/api/stores/' + store.id, { method: 'PUT', body: value });
+      } else {
+        return window.App.api('/api/stores', { method: 'POST', body: value });
+      }
     });
 
     if (!result.isConfirmed || !result.value) return;
 
-    window.App.loading(editing ? 'Guardando tienda…' : 'Creando tienda…');
     try {
-      if (editing) {
-        await window.App.api('/api/stores/' + store.id, { method: 'PUT', body: result.value });
-      } else {
-        await window.App.api('/api/stores', { method: 'POST', body: result.value });
-      }
-      window.App.closeLoading();
       window.App.toast(editing ? 'Tienda actualizada.' : 'Tienda creada.', 'success');
       await loadStores();
     } catch (error) {
@@ -186,6 +192,31 @@
     }
   }
 
+  /* Mientras está activo, lo que registre la tienda no se descuenta del plante. */
+  async function toggleFreeInventory(store) {
+    const active = store.inventory_without_expense;
+    const confirmed = await window.App.confirm({
+      title: active ? 'Quitar inventario sin gasto' : 'Permitir inventario sin gasto',
+      text: active
+        ? 'Los equipos y accesorios que "' + store.name + '" registre desde ahora volverán a contar como gasto. Lo que ya registró sin gasto queda igual.'
+        : 'Los equipos y accesorios que registre cualquier usuario de "' + store.name + '" no contarán como gasto hasta que lo quites. Las compras de usados sí siguen contando.',
+      confirmText: active ? 'Sí, quitar' : 'Sí, permitir',
+      icon: 'warning',
+    });
+    if (!confirmed) return;
+
+    try {
+      await window.App.api('/api/stores/' + store.id, {
+        method: 'PUT',
+        body: { inventory_without_expense: !active },
+      });
+      window.App.toast(active ? 'La tienda vuelve a registrar gasto.' : 'La tienda ya puede registrar sin gasto.', 'success');
+      await loadStores();
+    } catch (error) {
+      await window.App.showError(error);
+    }
+  }
+
   async function deleteStore(store) {
     const confirmed = await window.App.confirm({
       title: 'Eliminar tienda',
@@ -206,6 +237,89 @@
     }
   }
 
+  function resetSummary(preview) {
+    const counts = preview.counts;
+    const rows = [
+      ['Equipos en inventario', counts.devices],
+      ['Unidades de accesorios', counts.accessory_units],
+      ['Ventas', counts.sales],
+      ['Compras de usados y mercancía', counts.purchases],
+      ['Apartados', counts.layaways],
+      ['Garantías', counts.warranties],
+      ['Arreglos de equipos de la tienda', counts.repairs],
+      ['Préstamos', counts.loans],
+      ['Deudas de esos equipos y mercancía', counts.debts],
+      ['Días de caja', counts.cash_days],
+    ].filter(function (row) { return row[1] > 0; });
+    const list = rows.length
+      ? '<ul style="text-align:left;margin:12px 0;padding-left:20px">' + rows.map(function (row) {
+          return '<li>' + row[0] + ': <strong>' + Number(row[1]).toLocaleString('es-CO') + '</strong></li>';
+        }).join('') + '</ul>'
+      : '<p>Esta tienda no tiene inventario ni ventas registradas.</p>';
+    return '<p>Se borrará de <strong>' + window.App.escapeHtml(preview.store.name) + '</strong>:</p>' + list +
+      '<p>No se tocan los usuarios, los clientes, el catálogo, los gastos ni las otras tiendas.</p>';
+  }
+
+  /* Tres ventanas seguidas: cancelar en cualquiera no borra nada. */
+  async function resetStore(store) {
+    let preview;
+    try {
+      preview = await window.App.api('/api/stores/' + store.id + '/reset-preview');
+    } catch (error) {
+      await window.App.showError(error);
+      return;
+    }
+    if (preview.open_transfers > 0) {
+      await window.App.fire({
+        icon: 'info',
+        title: 'Hay préstamos abiertos',
+        text: '"' + store.name + '" tiene préstamos abiertos con otra tienda. Ciérralos en Préstamos antes de borrar.',
+        confirmButtonText: 'Entendido',
+      });
+      return;
+    }
+
+    const name = window.App.escapeHtml(store.name);
+    const steps = [
+      { title: 'Borrar inventario y ventas', html: resetSummary(preview) },
+      {
+        title: '¿Seguro que quieres borrar?',
+        html: '<p>Lo que se borre de <strong>' + name + '</strong> no se puede recuperar desde MONSTER.</p>',
+      },
+      {
+        title: 'Última confirmación',
+        html: '<p>Al aceptar se borra ahora mismo todo el inventario y el historial de ventas de <strong>' + name + '</strong>.</p>',
+      },
+    ];
+    for (let index = 0; index < steps.length; index += 1) {
+      const result = await window.App.fire({
+        icon: 'warning',
+        title: steps[index].title,
+        html: steps[index].html,
+        showCancelButton: true,
+        confirmButtonText: 'Aceptar (' + (index + 1) + ' de ' + steps.length + ')',
+        cancelButtonText: 'Cancelar',
+        reverseButtons: true,
+        focusCancel: true,
+      });
+      if (!result || !result.isConfirmed) return;
+    }
+
+    window.App.loading('Borrando datos de la tienda…');
+    try {
+      await window.App.api('/api/stores/' + store.id + '/reset', {
+        method: 'POST',
+        body: { confirmations: steps.length },
+      });
+      window.App.closeLoading();
+      window.App.toast('Inventario y ventas borrados.', 'success');
+      await loadStores();
+    } catch (error) {
+      window.App.closeLoading();
+      await window.App.showError(error);
+    }
+  }
+
   function bindTable() {
     const tbody = document.getElementById('stores-tbody');
     if (!tbody) return;
@@ -219,6 +333,8 @@
       const action = button.getAttribute('data-action');
       if (action === 'edit-store') openStoreModal(store);
       if (action === 'toggle-store') toggleStore(store);
+      if (action === 'toggle-free-inventory') toggleFreeInventory(store);
+      if (action === 'reset-store') resetStore(store);
       if (action === 'delete-store') deleteStore(store);
     });
   }

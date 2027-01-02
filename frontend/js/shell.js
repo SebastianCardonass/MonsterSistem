@@ -21,6 +21,7 @@
     '/deudas': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h3"/>',
     '/ventas': '<path d="M3 6h18l-1.5 9h-15z"/><path d="M8 6V4h8v2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
     '/ventas/historial': '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
+    '/apartados': '<path d="M6 3h12v18l-6-4-6 4z"/><path d="M9.5 8.5h5"/>',
     '/mantenimientos': '<path d="M14.5 6.5a4 4 0 0 0 5 5L11 20H4v-7z"/><path d="m14 4 6 6"/>',
     '/garantias': '<path d="M12 3 5 5.6v5.6c0 4.3 2.9 7.5 7 9.2 4.1-1.7 7-4.9 7-9.2V5.6z"/><path d="m9.2 12 2 2 3.6-3.8"/>',
     '/prestamos': '<path d="M4 8h7v8H4z"/><path d="M11 12h8"/><path d="m16 9 3 3-3 3"/>',
@@ -42,7 +43,7 @@
   };
 
   var GROUPS = [
-    { id: 'operacion', label: 'Operación', routes: ['/home', '/dashboard', '/caja', '/ventas', '/ventas/historial', '/reportes'] },
+    { id: 'operacion', label: 'Operación', routes: ['/home', '/dashboard', '/caja', '/ventas', '/ventas/historial', '/apartados', '/reportes'] },
     { id: 'inventario', label: 'Inventario', routes: ['/catalogo', '/inventario', '/compras-usados', '/fotos-equipos', '/etiquetas', '/dispositivos'] },
     { id: 'servicio', label: 'Servicio', routes: ['/mantenimientos', '/garantias', '/tecnicos', '/prestamos'] },
     { id: 'administracion', label: 'Administración', routes: ['/proveedores', '/deudas', '/tiendas', '/usuarios', '/configuracion'] },
@@ -510,7 +511,7 @@
       if (!session) return;
       var allowed = ['inventory', 'inventory_view', 'purchases_used'].some(App.can);
       if (!allowed) return;
-      return App.api('/api/device-photos/pending-count').then(function (data) {
+      return App.api('/api/device-photos/pending-count', { background: true }).then(function (data) {
         setPhotosCount((data && data.pending_count) || 0);
       });
     }).catch(function () { /* el contador es opcional */ });

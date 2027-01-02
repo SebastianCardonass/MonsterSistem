@@ -444,7 +444,7 @@
 
   // Creación rápida de proveedor desde el formulario de deudas
   async function quickCreateSupplier() {
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Registrar nuevo proveedor',
       html:
         '<div class="form-group">' +
@@ -495,16 +495,17 @@
           phone: (document.getElementById('qsup-phone').value || '').trim() || null,
         };
       },
+    }, function (value) {
+      return App.api('/api/people', {
+        method: 'POST',
+        body: Object.assign({}, value, { is_supplier: true, is_customer: false }),
+      });
     });
 
     if (!result || !result.isConfirmed) return;
 
-    App.loading('Guardando proveedor…');
     try {
-      const created = await App.api('/api/people', {
-        method: 'POST',
-        body: Object.assign({}, result.value, { is_supplier: true, is_customer: false }),
-      });
+      const created = result.saved;
       App.toast('Proveedor creado exitosamente.');
       await loadSuppliers();
       populateCreditorSelects(created.id);
@@ -915,7 +916,7 @@
 
     const supplierOptions = ['<option value="">-- Selecciona un proveedor guardado --</option>'].concat(rawOptions).join('');
 
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Definir deuda pendiente',
       html:
         '<p class="small muted">' + App.escapeHtml(device.title) + ' · ' +
@@ -1007,17 +1008,16 @@
           notes: document.getElementById('pd-notes').value.trim() || null,
         };
       },
+    }, function (value) {
+      return App.api('/api/debts/pending-devices/' + device.id + '/define', {
+        method: 'POST',
+        body: value,
+      });
     });
 
     if (!result || !result.isConfirmed) return;
 
-    App.loading('Guardando deuda…');
     try {
-      await App.api('/api/debts/pending-devices/' + device.id + '/define', {
-        method: 'POST',
-        body: result.value,
-      });
-      App.closeLoading();
       App.toast('Deuda registrada.');
       await loadAll();
     } catch (error) {
@@ -1507,7 +1507,7 @@
       return;
     }
 
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Registrar abono a proveedor',
       html:
         '<div class="debt-pay-head">' +
@@ -1561,17 +1561,16 @@
           notes: document.getElementById('debt-pay-notes').value.trim() || null,
         };
       },
+    }, function (value) {
+      return App.api('/api/debts/' + debt.id + '/payments', {
+        method: 'POST',
+        body: value,
+      });
     });
 
     if (!result || !result.isConfirmed) return;
 
-    App.loading('Registrando abono…');
     try {
-      await App.api('/api/debts/' + debt.id + '/payments', {
-        method: 'POST',
-        body: result.value,
-      });
-      App.closeLoading();
       App.toast('Abono registrado.');
       await loadAll();
     } catch (error) {

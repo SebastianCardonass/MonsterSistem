@@ -14,6 +14,7 @@
     generation: 0,
     requests: {},
     loaded: { stock: false, devices: false, movements: false },
+    deleted: [],
   };
 
   function el(id) {
@@ -59,6 +60,8 @@
   }
 
   function renderSummary(summary) {
+    const pendingCosts = Number(summary.cost_pending_devices || 0);
+    setText('tab-btn-costs', 'Costos pendientes' + (pendingCosts ? ' (' + pendingCosts + ')' : ''));
     setText('stat-stock-units', String(summary.stock_units || 0));
     setText('stat-stock-products', String(summary.product_count || 0));
     setText('stat-low-stock', String(summary.low_stock_products || 0));
@@ -117,6 +120,7 @@
         '<td data-label="Categoría">' + App.escapeHtml(device.category_name || '—') + '</td>',
         '<td data-label="Estado"><span class="badge ' + badge + '">' + App.escapeHtml(App.deviceStatusLabel(device.status)) + '</span>' +
           (device.repair_pending ? ' <span class="badge badge-warning">Rep. pendiente</span>' : '') +
+          (device.cost_pending && admin ? ' <span class="badge badge-warning">Costo pendiente</span>' : '') +
           (device.warnings && device.warnings.length
             ? ' <span class="badge badge-warning" title="' + App.escapeHtml('Avisos: ' + warningsLabel(device.warnings)) + '">Avisos: ' + App.escapeHtml(warningsLabel(device.warnings)) + '</span>'
             : '') + '</td>',
@@ -128,10 +132,153 @@
           (admin ? '<button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="' + device.id + '">Editar</button>' : '') +
           '<button class="btn btn-ghost btn-sm" type="button" data-action="history" data-id="' + device.id + '">Historial</button>' +
           '<a class="btn btn-ghost btn-sm" href="/etiquetas?device=' + device.id + '">Etiqueta</a>' +
+          (canDeleteDevices() && device.status === 'en_stock'
+            ? '<button class="btn btn-danger btn-sm" type="button" data-action="delete" data-id="' + device.id + '">Borrar</button>'
+            : '') +
         '</div></td>',
         '</tr>',
       ].join('');
     }).join('');
+  }
+
+  function renderCosts() {
+    const tbody = el('costs-tbody');
+    setText('costs-count', local.costs.length + (local.costs.length === 1 ? ' equipo' : ' equipos'));
+    if (!local.costs.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-state"><strong>Todo al día</strong>Ningún equipo tiene pendiente el costo de compra.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = local.costs.map(function (device) {
+      return [
+        '<tr>',
+        '<td data-label="Equipo"><strong>' + App.escapeHtml(device.brand + ' ' + device.model) + '</strong>' +
+          '<br><span class="cell-muted mono">' + App.escapeHtml(device.imei) + '</span></td>',
+        '<td data-label="Ingresó">' + App.escapeHtml(App.formatDateTime(device.created_at)) + '</td>',
+        '<td data-label="Estado">' + App.escapeHtml(App.deviceStatusLabel(device.status)) +
+          '<br><span class="cell-muted">' + App.escapeHtml(device.store_name || '—') + '</span></td>',
+        '<td data-label="Acciones"><div class="table-actions"><button class="btn btn-primary btn-sm" type="button" data-id="' + device.id + '">Agregar costo</button></div></td>',
+        '</tr>',
+      ].join('');
+    }).join('');
+  }
+
+  async function addCost(device) {
+    const result = await App.formFire({
+      title: 'Agregar costo de compra',
+      html: '<p class="small muted">' + App.escapeHtml(device.brand + ' ' + device.model + ' · ' + device.imei) + '</p>' +
+        (device.skip_expense ? '<p class="small">Este equipo se montó sin gasto: no se descuenta del plante.</p>' : ''),
+      input: 'number',
+      inputAttributes: { min: '0', step: 'any', inputmode: 'decimal', 'aria-label': 'Costo de compra' },
+      inputPlaceholder: 'Costo de compra',
+      showCancelButton: true,
+      confirmButtonText: 'Guardar costo',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      inputValidator: function (value) {
+        return Number(value) > 0 ? undefined : 'Escribe un costo mayor a cero.';
+      },
+    }, function (value) {
+      return App.api('/api/inventory/devices/' + device.id + '/cost', { method: 'PUT', body: { purchase_price: Number(value) } });
+    });
+    if (!result.isConfirmed) return;
+    try {
+      App.toast('Costo guardado.');
+    } catch (error) {
+      await App.showError(error);
+    }
+    await Promise.all([refreshTab('costs'), refreshTab('devices'), loadSummary(), loadPosition(), loadCapital(true)]);
+  }
+
+  function canDeleteDevices() {
+    return !!(App.state.user && App.state.user.can_delete_devices);
+  }
+
+  function renderDeleted() {
+    const tbody = el('deleted-tbody');
+    setText('deleted-count', local.deleted.length + (local.deleted.length === 1 ? ' equipo' : ' equipos'));
+    if (!local.deleted.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state"><strong>Sin equipos borrados</strong>Aquí queda el motivo de cada equipo que se borre.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = local.deleted.map(function (device) {
+      return [
+        '<tr>',
+        '<td data-label="Equipo"><strong>' + App.escapeHtml(device.brand + ' ' + device.model) + '</strong>' +
+          '<br><span class="cell-muted mono">' + App.escapeHtml(device.imei) + '</span></td>',
+        '<td data-label="Borrado">' + App.escapeHtml(App.formatDateTime(device.deleted_at)) +
+          '<br><span class="cell-muted">' + App.escapeHtml([device.deleted_by_name, device.store_name].filter(Boolean).join(' · ')) + '</span></td>',
+        '<td data-label="Qué pasó">' + (device.kind === 'equipo_perdido' ? 'El equipo ya no está' : 'Error de registro') + '</td>',
+        '<td data-label="Motivo">' + App.escapeHtml(device.reason) + '</td>',
+        '<td data-label="Compra" class="text-right">' + moneyOrDash(device.purchase_price) + '</td>',
+        '</tr>',
+      ].join('');
+    }).join('');
+  }
+
+  async function deleteDevice(device) {
+    const result = await App.formFire({
+      icon: 'warning',
+      title: '¿Borrar este equipo?',
+      html: [
+        '<p><strong>' + App.escapeHtml(device.brand + ' ' + device.model) + '</strong><br>',
+        '<span class="small muted">' + App.escapeHtml(device.imei + ' · ' + (device.store_name || '')) + '</span></p>',
+        '<div class="form-grid">',
+        '  <div class="form-group span-2">',
+        '    <label for="delete-kind">¿Qué pasó? <span class="required">*</span></label>',
+        '    <select id="delete-kind">',
+        '      <option value="">Selecciona una opción</option>',
+        '      <option value="error_registro">Se registró por error</option>',
+        '      <option value="equipo_perdido">El equipo ya no está (robo, pérdida o daño)</option>',
+        '    </select>',
+        '    <span class="form-hint" id="delete-kind-hint">Según lo que escojas cambia el plante.</span>',
+        '  </div>',
+        '  <div class="form-group span-2">',
+        '    <label for="delete-reason">Motivo detallado <span class="required">*</span></label>',
+        '    <textarea id="delete-reason" rows="4" maxlength="1000" placeholder="Explica qué pasó con el equipo y por qué hay que borrarlo"></textarea>',
+        '    <span class="form-hint">Queda guardado con tu nombre, la fecha y la hora.</span>',
+        '  </div>',
+        '</div>',
+      ].join(''),
+      showCancelButton: true,
+      confirmButtonText: 'Borrar equipo',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      focusConfirm: false,
+      didOpen: function () {
+        el('delete-kind').addEventListener('change', function () {
+          const hints = {
+            error_registro: 'Si su costo se había descontado del plante al ingresarlo, vuelve al plante. Las compras de usados no cambian.',
+            equipo_perdido: 'Su costo sigue descontado del plante, porque esa plata sí se gastó.',
+          };
+          setText('delete-kind-hint', hints[this.value] || 'Según lo que escojas cambia el plante.');
+        });
+      },
+      preConfirm: function () {
+        const kind = el('delete-kind').value;
+        const reason = el('delete-reason').value.trim().replace(/\s+/g, ' ');
+        if (!kind) {
+          window.Swal.showValidationMessage('Selecciona qué pasó con el equipo.');
+          return false;
+        }
+        if (reason.length < 20 || reason.split(' ').length < 4) {
+          window.Swal.showValidationMessage('Explica el motivo con más detalle (mínimo 4 palabras y 20 letras).');
+          return false;
+        }
+        return { kind: kind, reason: reason };
+      },
+    }, function (value) {
+      return App.api('/api/inventory/devices/' + device.id + '/delete', { method: 'POST', body: value });
+    });
+    if (!result.isConfirmed) return;
+    try {
+      App.toast('Equipo borrado.');
+    } catch (error) {
+      await App.showError(error);
+    }
+    await Promise.all([
+      refreshTab('devices'), refreshTab('costs'), refreshTab('deleted'),
+      loadSummary(), loadPosition(), loadCapital(true),
+    ]);
   }
 
   function renderMovements() {
@@ -279,9 +426,9 @@
       setText('cap-deduction-1-val', '−' + App.formatMoney(data.used_purchases || 0));
       setText('cap-deduction-1-hint', 'Total pagado en compras de usados');
 
-      setText('cap-deduction-2-label', 'Costos de garantías');
+      setText('cap-deduction-2-label', 'Arreglos y garantías');
       setText('cap-deduction-2-val', '−' + App.formatMoney(data.warranty_costs || 0));
-      setText('cap-deduction-2-hint', 'Costos de técnicos en garantías');
+      setText('cap-deduction-2-hint', 'Arreglos pagados con el plante');
 
       setText('cap-deduction-3-label', 'Dispositivos ingresados');
       setText('cap-deduction-3-val', '−' + App.formatMoney(data.direct_device_purchases || 0));
@@ -398,7 +545,7 @@
     if (!requireStoreForCapital()) return;
     const current = capital.positions[capital.type] ? await capital.positions[capital.type] : null;
     const currentVal = current && (current.admin_capital !== null && current.admin_capital !== undefined ? current.admin_capital : current.base);
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Capital adicional de ' + capital.type,
       html:
         '<div class="form-group">' +
@@ -428,18 +575,19 @@
           notes: (document.getElementById('cap-fix-notes').value || '').trim(),
         };
       },
-    });
-    if (!result || !result.isConfirmed) return;
-    try {
-      await App.api('/api/capital/base', {
+    }, function (value) {
+      return App.api('/api/capital/base', {
         method: 'POST',
         body: {
           store_id: storeId(),
           capital_type: capital.type,
-          base_amount: result.value.base_amount,
-          notes: result.value.notes || null,
+          base_amount: value.base_amount,
+          notes: value.notes || null,
         },
       });
+    });
+    if (!result || !result.isConfirmed) return;
+    try {
       App.toast('Capital adicional guardado.');
       await refreshCapital();
     } catch (error) {
@@ -450,7 +598,7 @@
   async function capitalMovement(type) {
     if (!requireStoreForCapital()) return;
     const isIngreso = type === 'ingreso';
-    const result = await App.fire({
+    const result = await App.formFire({
       title: isIngreso ? 'Agregar efectivo al plante' : 'Quitar efectivo del plante',
       html:
         '<div class="form-group">' +
@@ -485,19 +633,20 @@
         }
         return { amount: amount, concept: concept };
       },
-    });
-    if (!result || !result.isConfirmed) return;
-    try {
-      await App.api('/api/capital/movements', {
+    }, function (value) {
+      return App.api('/api/capital/movements', {
         method: 'POST',
         body: {
           store_id: storeId(),
           capital_type: capital.type,
           movement_type: type,
-          amount: result.value.amount,
-          concept: result.value.concept,
+          amount: value.amount,
+          concept: value.concept,
         },
       });
+    });
+    if (!result || !result.isConfirmed) return;
+    try {
       App.toast('Movimiento registrado.');
       await refreshCapital();
     } catch (error) {
@@ -684,7 +833,7 @@
       return;
     }
     if (!requireStoreForCapital()) return;
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Registrar gasto del negocio',
       html:
         '<div class="form-grid">' +
@@ -738,13 +887,14 @@
           affects_plante: el('per-affects').checked,
         };
       },
+    }, function (value) {
+      return App.api('/api/capital/personal-expenses', {
+        method: 'POST',
+        body: Object.assign({ store_id: storeId(), capital_type: capital.type }, value),
+      });
     });
     if (!result || !result.isConfirmed) return;
     try {
-      await App.api('/api/capital/personal-expenses', {
-        method: 'POST',
-        body: Object.assign({ store_id: storeId(), capital_type: capital.type }, result.value),
-      });
       App.toast('Gasto del negocio registrado.');
       personal.rows = [];
       await Promise.all([loadPersonal(true), loadCapital(true)]);
@@ -759,7 +909,7 @@
       return;
     }
     if (!requireStoreForCapital()) return;
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Registrar deuda del negocio',
       html:
         '<div class="form-grid">' +
@@ -842,13 +992,14 @@
           affects_plante: el('debt-affects').checked,
         };
       },
+    }, function (value) {
+      return App.api('/api/capital/personal-expenses', {
+        method: 'POST',
+        body: Object.assign({ store_id: storeId(), capital_type: capital.type }, value),
+      });
     });
     if (!result || !result.isConfirmed) return;
     try {
-      await App.api('/api/capital/personal-expenses', {
-        method: 'POST',
-        body: Object.assign({ store_id: storeId(), capital_type: capital.type }, result.value),
-      });
       App.toast('Deuda del negocio registrada.');
       personal.rows = [];
       await Promise.all([loadPersonal(true), loadCapital(true)]);
@@ -866,7 +1017,7 @@
       return;
     }
 
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Abonar a deuda del negocio',
       html:
         '<div class="mb-3 text-left" style="background:var(--bg-subtle, #f8f9fa);padding:1rem;border-radius:8px;font-size:0.95rem;">' +
@@ -925,13 +1076,14 @@
           notes: (el('pay-notes').value || '').trim(),
         };
       },
+    }, function (value) {
+      return App.api('/api/capital/personal-expenses/' + id + '/payments', {
+        method: 'POST',
+        body: value,
+      });
     });
     if (!result || !result.isConfirmed) return;
     try {
-      await App.api('/api/capital/personal-expenses/' + id + '/payments', {
-        method: 'POST',
-        body: result.value,
-      });
       App.toast('Abono registrado con éxito.');
       personal.rows = [];
       await Promise.all([loadPersonal(true), loadCapital(true)]);
@@ -1072,12 +1224,34 @@
     return loadRows('movements', withStore('/api/inventory/movements?limit=100'), renderMovements);
   }
 
-  const tabLoaders = { stock: loadStock, devices: loadDevices, movements: loadMovements };
+  function loadCosts() {
+    return loadRows('costs', withStore('/api/inventory/devices?cost_pending=1&limit=500'), renderCosts);
+  }
+
+  function loadDeleted() {
+    return loadRows('deleted', withStore('/api/inventory/devices/deleted'), renderDeleted);
+  }
+
+  const tabLoaders = {
+    stock: loadStock, devices: loadDevices, costs: loadCosts, movements: loadMovements, deleted: loadDeleted,
+  };
 
   function refreshTab(name) {
     local.loaded[name] = false;
     delete local.requests[name];
     if (name === local.tab) return tabLoaders[name]();
+  }
+
+  /* Aviso cuando el superadministrador permitió montar inventario sin gasto. */
+  async function loadFreeInventory() {
+    const id = storeId();
+    local.freeInventory = false;
+    el('free-inventory-notice').hidden = true;
+    if (!id) return;
+    const store = await App.api('/api/stores/' + id);
+    if (id !== storeId()) return;
+    local.freeInventory = !!store.inventory_without_expense;
+    el('free-inventory-notice').hidden = !local.freeInventory;
   }
 
   async function loadAll() {
@@ -1097,7 +1271,7 @@
       el(id).hidden = true;
     });
     try {
-      await Promise.all([loadSummary(), tabLoaders[local.tab]()]);
+      await Promise.all([loadSummary(), loadFreeInventory(), tabLoaders[local.tab]()]);
     } finally {
       if (generation === local.generation) {
         [loadPosition(), loadCapital(), loadPersonal()].forEach(function (request) {
@@ -1114,7 +1288,7 @@
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', active ? 'true' : 'false');
     });
-    ['stock', 'devices', 'movements'].forEach(function (tab) {
+    ['stock', 'devices', 'costs', 'movements', 'deleted'].forEach(function (tab) {
       const panel = el('tab-' + tab);
       if (panel) panel.hidden = tab !== name;
     });
@@ -1445,6 +1619,16 @@
     }
   }
 
+  /* El costo se agrega después, en la pestaña Costos pendientes. */
+  function syncCostPending() {
+    const toggle = el('dev-cost-pending');
+    const purchase = el('dev-purchase');
+    if (!toggle || !purchase) return;
+    if (toggle.checked) purchase.value = '';
+    else if (purchase.value === '') purchase.value = 0;
+    purchase.disabled = toggle.checked;
+  }
+
   async function lookupInventoryImei(raw) {
     const value = String(raw || '').trim();
     const note = el('dev-imei-note');
@@ -1560,7 +1744,21 @@
     });
   }
 
-  function deviceForm(existing) {
+  /* Solo el superadministrador: el costo no se descuenta del plante. */
+  function skipExpenseField(id, checked) {
+    if (local.freeInventory) {
+      return '<p class="form-hint span-2">Esta tienda tiene permitido montar inventario sin gasto: no se descuenta del plante.</p>';
+    }
+    if (!App.isSuper()) return '';
+    return [
+      '  <div class="form-group span-2">',
+      '    <label class="checkbox-row"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '><span>No registrar como gasto</span></label>',
+      '    <span class="form-hint">Entra al inventario con su costo, pero no se descuenta del plante de la tienda.</span>',
+      '  </div>',
+    ].join('');
+  }
+
+  function deviceForm(existing, skipExpense) {
     const isEdit = !!existing && typeof existing === 'object' && existing.id;
     if (!isEdit && !storeId()) {
       App.fire({
@@ -1598,8 +1796,11 @@
       return '<option value="' + rt.id + '"' + isSel + '>' + App.escapeHtml(rt.name) + '</option>';
     }).join('');
 
-    App.fire({
-      title: isEdit ? 'Editar dispositivo' : 'Nuevo dispositivo',
+    // Si el equipo falla y se reintenta, no se registra dos veces al proveedor.
+    let createdSupplier = null;
+
+    App.formFire({
+      title: isEdit ? 'Editar dispositivo' : (skipExpense ? 'Montar inventario sin gasto' : 'Nuevo dispositivo'),
       width: 720,
       html: [
         '<div class="form-grid dev-form">',
@@ -1704,11 +1905,16 @@
         '  <div class="form-group">',
         '    <label for="dev-purchase">Costo de compra</label>',
         '    <input type="number" id="dev-purchase" min="0" step="0.01" value="0">',
+        !isEdit || existing.cost_pending
+          ? '    <label class="checkbox-row mt-1"><input type="checkbox" id="dev-cost-pending"' + (isEdit ? ' checked' : '') + '><span>Pendiente de costo de compra</span></label>' +
+            '    <span class="form-hint">Queda en la pestaña Costos pendientes hasta que lo agregues.</span>'
+          : '',
         '  </div>',
         '  <div class="form-group">',
         '    <label for="dev-sale">Precio de venta</label>',
         '    <input type="number" id="dev-sale" min="0" step="0.01" value="0">',
         '  </div>',
+        skipExpenseField('dev-skip-expense', isEdit ? existing.skip_expense : skipExpense),
         '  <div class="span-2 dev-form-section">Deuda con proveedor</div>',
         isEdit ? [
           '  <div class="form-group">',
@@ -1811,6 +2017,28 @@
         if (!isEdit) syncImeiMode();
         syncSimMode();
         syncDebtPendingMode();
+        syncCostPending();
+        if (el('dev-cost-pending')) {
+          el('dev-cost-pending').addEventListener('change', function () {
+            // Es una u otra: con deuda, el costo se define en Deudas.
+            ['dev-has-debt', 'dev-debt-pending'].forEach(function (id) {
+              const box = el(id);
+              if (box && box.checked && el('dev-cost-pending').checked) {
+                box.checked = false;
+                box.dispatchEvent(new window.Event('change'));
+              }
+            });
+            syncCostPending();
+          });
+          ['dev-has-debt', 'dev-debt-pending'].forEach(function (id) {
+            if (!el(id)) return;
+            el(id).addEventListener('change', function () {
+              if (!el(id).checked || !el('dev-cost-pending').checked) return;
+              el('dev-cost-pending').checked = false;
+              syncCostPending();
+            });
+          });
+        }
         syncSpecsMode();
         if (el('dev-category')) {
           el('dev-category').addEventListener('change', function () {
@@ -2035,8 +2263,15 @@
           purchasePrice = debtAmount;
         }
 
+        const costPending = !!(el('dev-cost-pending') && el('dev-cost-pending').checked);
+        if (isEdit && existing.cost_pending && !costPending && !debtPending && !(purchasePrice > 0)) {
+          window.Swal.showValidationMessage('Escribe el costo de compra o déjalo como pendiente.');
+          return false;
+        }
+
         const payload = {
           category_id: Number(el('dev-category').value),
+          cost_pending: costPending,
           brand: brand,
           model: model,
           color: window.DeviceCatalog.read(el('dev-color'), el('dev-color-other')),
@@ -2062,6 +2297,8 @@
           payload.screen_inches = specs.screen_inches;
         }
 
+        if (el('dev-skip-expense')) payload.skip_expense = el('dev-skip-expense').checked;
+
         if (isEdit) return payload;
 
         payload.store_id = storeId();
@@ -2079,49 +2316,53 @@
         }
         return payload;
       },
-    }).then(async function (result) {
-      if (!result.isConfirmed) return;
-      try {
-        App.loading(isEdit ? 'Guardando cambios…' : 'Registrando dispositivo…');
-        const payload = result.value;
+    }, async function (value) {
+      const payload = Object.assign({}, value);
+      const supplier = payload._new_supplier;
+      delete payload._new_supplier;
 
-        if (payload._new_supplier) {
-          try {
-            const docNum = payload._new_supplier.doc || ('PROV-' + Date.now().toString().slice(-8));
-            const createdSup = await App.api('/api/people', {
+      if (supplier) {
+        const supplierKey = JSON.stringify(supplier);
+        try {
+          if (!createdSupplier || createdSupplier.key !== supplierKey) {
+            const person = await App.api('/api/people', {
               method: 'POST',
               body: {
-                first_name: payload._new_supplier.name,
+                first_name: supplier.name,
                 last_name: '.',
-                document_type: (payload._new_supplier.doc && payload._new_supplier.doc.length > 9) ? 'NIT' : 'CC',
-                document_number: docNum,
-                phone: payload._new_supplier.phone || null,
+                document_type: (supplier.doc && supplier.doc.length > 9) ? 'NIT' : 'CC',
+                document_number: supplier.doc || ('PROV-' + Date.now().toString().slice(-8)),
+                phone: supplier.phone || null,
                 is_supplier: true,
                 is_customer: false,
               },
             });
-            payload.debt_creditor_person_id = createdSup.id;
-            payload.debt_creditor_name = createdSup.full_name || payload._new_supplier.name;
-            payload.supplier_id = createdSup.id;
-            payload.supplier_name = payload.debt_creditor_name;
+            createdSupplier = { key: supplierKey, id: person.id, name: person.full_name || supplier.name };
             local.suppliers.push({
-              id: createdSup.id,
-              creditor_person_id: createdSup.id,
-              name: payload.debt_creditor_name,
-              doc: createdSup.document_number,
-              phone: createdSup.phone,
+              id: person.id,
+              creditor_person_id: person.id,
+              name: createdSupplier.name,
+              doc: person.document_number,
+              phone: person.phone,
             });
-          } catch (supErr) {
-            console.warn('Error al registrar nuevo proveedor, continuando con acreedor por nombre:', supErr);
           }
-          delete payload._new_supplier;
+          payload.debt_creditor_person_id = createdSupplier.id;
+          payload.debt_creditor_name = createdSupplier.name;
+          payload.supplier_id = createdSupplier.id;
+          payload.supplier_name = createdSupplier.name;
+        } catch (supErr) {
+          console.warn('Error al registrar nuevo proveedor, continuando con acreedor por nombre:', supErr);
         }
+      }
 
-        const device = isEdit
-          ? await App.api('/api/inventory/devices/' + existing.id, { method: 'PUT', body: payload })
-          : await App.api('/api/inventory/devices', { method: 'POST', body: payload });
-        App.closeLoading();
-        await Promise.all([refreshTab('devices'), loadSummary(), loadPosition()]);
+      return isEdit
+        ? App.api('/api/inventory/devices/' + existing.id, { method: 'PUT', body: payload })
+        : App.api('/api/inventory/devices', { method: 'POST', body: payload });
+    }).then(async function (result) {
+      if (!result.isConfirmed) return;
+      try {
+        const device = result.saved;
+        await Promise.all([refreshTab('devices'), refreshTab('costs'), loadSummary(), loadPosition()]);
         if (isEdit) {
           const editPrompt = await App.fire({
             icon: 'success',
@@ -2163,7 +2404,9 @@
             App.escapeHtml(device.imei) + (generated ? ' · código generado' : '') + '</p>' +
             (device.reactivated ? '<p class="small muted">El equipo había sido vendido y volvió al inventario.</p>' : '') +
             repairLine +
-            debtLine,
+            debtLine +
+            (device.cost_pending ? '<p class="small">Quedó en Costos pendientes para agregarle el costo de compra.</p>' : '') +
+            (device.skip_expense ? '<p class="small">No se registró como gasto.</p>' : ''),
           showCancelButton: true,
           confirmButtonText: device.repair_pending ? 'Imprimir etiqueta de proceso' : 'Imprimir etiqueta',
           cancelButtonText: 'Cerrar',
@@ -2186,7 +2429,7 @@
       App.fire({ icon: 'info', title: 'Sin registro de stock', text: 'Selecciona la tienda correspondiente.' });
       return;
     }
-    App.fire({
+    App.formFire({
       title: 'Ajustar stock',
       html: [
         '<p class="small muted">' + App.escapeHtml(row.product_name) + ' · ' + App.escapeHtml(row.store_name) + '</p>',
@@ -2216,6 +2459,7 @@
         '    <label for="adj-reason">Motivo <span class="required">*</span></label>',
         '    <input type="text" id="adj-reason" maxlength="300" placeholder="Ej. compra a proveedor, conteo físico">',
         '  </div>',
+        skipExpenseField('adj-skip-expense', false),
         '</div>',
       ].join(''),
       showCancelButton: true,
@@ -2243,14 +2487,14 @@
           reason: reason,
           unit_cost: el('adj-cost').value === '' ? null : Number(el('adj-cost').value),
           min_quantity: Number(el('adj-min').value || 0),
+          skip_expense: !!(el('adj-skip-expense') && el('adj-skip-expense').checked),
         };
       },
+    }, function (value) {
+      return App.api('/api/inventory/adjust', { method: 'POST', body: value });
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading('Guardando movimiento…');
       try {
-        await App.api('/api/inventory/adjust', { method: 'POST', body: result.value });
-        App.closeLoading();
         App.toast('Inventario actualizado.');
         await Promise.all([refreshTab('stock'), refreshTab('movements'), loadSummary(), loadPosition()]);
       } catch (error) {
@@ -2261,7 +2505,7 @@
   }
 
   function minForm(row) {
-    App.fire({
+    App.formFire({
       title: 'Stock mínimo',
       html: [
         '<p class="small muted">' + App.escapeHtml(row.product_name) + ' · ' + App.escapeHtml(row.store_name) + '</p>',
@@ -2284,19 +2528,18 @@
         }
         return value;
       },
+    }, function (value) {
+      return App.api('/api/inventory/min-stock', {
+        method: 'PUT',
+        body: {
+          store_id: row.store_id,
+          catalog_product_id: row.catalog_product_id,
+          min_quantity: value,
+        },
+      });
     }).then(async function (result) {
       if (!result.isConfirmed) return;
-      App.loading('Guardando…');
       try {
-        await App.api('/api/inventory/min-stock', {
-          method: 'PUT',
-          body: {
-            store_id: row.store_id,
-            catalog_product_id: row.catalog_product_id,
-            min_quantity: result.value,
-          },
-        });
-        App.closeLoading();
         App.toast('Mínimo actualizado.');
         await Promise.all([refreshTab('stock'), loadSummary(), loadPosition()]);
       } catch (error) {
@@ -2335,6 +2578,9 @@
     });
     el('btn-new-device').addEventListener('click', function () {
       deviceForm();
+    });
+    el('btn-mount-inventory').addEventListener('click', function () {
+      deviceForm(null, true);
     });
     function openInventoryCam() {
       App.openCameraScanner(function (code) {
@@ -2465,6 +2711,12 @@
       if (button.getAttribute('data-action') === 'adjust') adjustForm(row);
       else minForm(row);
     });
+    el('costs-tbody').addEventListener('click', function (event) {
+      const button = event.target.closest('button[data-id]');
+      if (!button) return;
+      const device = local.costs.find(function (item) { return item.id === Number(button.getAttribute('data-id')); });
+      if (device) addCost(device).catch(App.showError);
+    });
     el('devices-tbody').addEventListener('click', function (event) {
       const button = event.target.closest('button[data-action]');
       if (!button) return;
@@ -2480,6 +2732,11 @@
           return item.id === deviceId;
         });
         if (device) deviceForm(device);
+        return;
+      }
+      if (action === 'delete') {
+        const target = local.devices.find(function (item) { return item.id === deviceId; });
+        if (target) deleteDevice(target).catch(App.showError);
       }
     });
   }
@@ -2494,6 +2751,8 @@
         loadAll().catch(App.showError);
       });
       bindEvents();
+      el('tab-btn-costs').hidden = !App.isAdmin();
+      el('tab-btn-deleted').hidden = !App.isAdmin();
       const filters = Promise.all([
         App.api('/api/catalog/categories?include_inactive=1'),
         App.api('/api/repair-types').catch(function () { return []; }),

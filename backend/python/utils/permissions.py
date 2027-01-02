@@ -6,6 +6,7 @@ from typing import Iterable, Optional, Set
 
 from models import User
 from utils.errors import ApiError
+from utils.validations import parse_bool
 
 # Permisos de módulo. Se usan para construir el menú y para autorizaciones
 # generales; el backend SIEMPRE valida además rol y tienda en cada endpoint.
@@ -47,6 +48,23 @@ def require_permission(user: User, permission: str) -> None:
 def require_any_permission(user: User, *permissions: str) -> None:
     if not any(has_permission(user, permission) for permission in permissions):
         raise ApiError("No tienes permisos para realizar esta acción.", 403)
+
+
+def can_delete_devices(user: User) -> bool:
+    """Borrar equipos: superadministrador, o administrador que él haya habilitado."""
+    if user.role == "superadministrador":
+        return True
+    return user.role == "administrador" and bool(user.can_delete_devices)
+
+
+def parse_skip_expense(user: User, data: dict) -> bool:
+    """Montar inventario sin registrar gasto: solo el superadministrador."""
+    skip = parse_bool(data.get("skip_expense"), False)
+    if skip and user.role != "superadministrador":
+        raise ApiError(
+            "Solo el superadministrador puede montar inventario sin registrar gasto.", 403
+        )
+    return skip
 
 
 def ensure_store_access(user: User, store_id: Optional[int]) -> None:

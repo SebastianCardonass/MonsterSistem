@@ -3,13 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Ticket de garantía {{ claim.claim_number }} · {{ store.name }}</title>
+  <title>Recibo de garantía {{ claim.claim_number }} · {{ store.name }}</title>
   <style>
     :root {
       --ink: #111;
-      --muted: #555;
-      --line: #bbb;
-      --danger: #b31222;
     }
     * { box-sizing: border-box; }
     body {
@@ -82,99 +79,94 @@
     {% endif %}
 
     .center { text-align: center; }
-    .wordmark {
-      font-size: 1.9em;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      line-height: 1.05;
-    }
-    .wordmark span {
-      margin-left: 3px;
-      font-size: 0.52em;
-      font-weight: 700;
-      letter-spacing: 0.22em;
-      color: var(--muted);
+    .logo {
+      display: block;
+      width: auto;
+      max-width: min(56mm, 100%);
+      max-height: 26mm;
+      margin: 0 auto 2mm;
     }
     .store-name {
-      margin-top: 3px;
-      font-size: 1.02em;
-      font-weight: 800;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-    }
-    .store-meta { margin-top: 1px; color: var(--muted); font-size: 0.92em; }
-
-    .rule {
-      margin: 6px 0;
-      border: 0;
-      border-top: 1px dashed var(--line);
-    }
-    .rule.heavy {
-      margin: 7px 0;
-      border-top: 2px solid var(--ink);
-    }
-
-    .doc { margin: 1px 0; }
-    .doc-title {
-      margin: 0;
-      font-size: 0.98em;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
-    .doc-number {
-      margin-top: 2px;
-      font-size: 1.32em;
+      font-size: 1.35em;
       font-weight: 800;
       letter-spacing: 0.04em;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+    }
+    .legal-name { font-weight: 700; text-transform: uppercase; }
+    .line { overflow-wrap: anywhere; }
+
+    /* Separadores del tiquete: "-----" y "=====" */
+    .rule {
+      height: 0;
+      margin: 6px 0;
+      border: 0;
+      border-top: 1px dashed var(--ink);
+    }
+    .rule.double {
+      height: 3px;
+      border-top: 1px dashed var(--ink);
+      border-bottom: 1px dashed var(--ink);
     }
 
-    .meta-row {
+    .doc-title { margin: 3px 0 0; font-size: 1.1em; font-weight: 800; }
+
+    .doc-number { font-size: 1.3em; font-weight: 800; letter-spacing: 0.04em; }
+    .answer { margin: 2px 0 3px; font-size: 1.25em; font-weight: 800; text-align: center; }
+    .sign { display: flex; gap: 10px; margin-top: 34px; }
+    .sign div { flex: 1; padding-top: 2px; border-top: 1px solid var(--ink); text-align: center; }
+
+    .pair {
       display: flex;
       justify-content: space-between;
       gap: 8px;
     }
-    .meta-row span:first-child { color: var(--muted); }
-    .meta-row span:last-child { text-align: right; }
-    .meta-row.sub span { font-size: 0.94em; }
+    .pair > span { min-width: 0; overflow-wrap: anywhere; }
+    .pair > span:last-child { text-align: right; }
+    .money { flex: none; white-space: nowrap; }
 
-    .section-label {
-      margin: 2px 0 2px;
-      font-size: 0.8em;
+    .section-title {
+      margin: 0 0 3px;
+      font-size: 1em;
       font-weight: 800;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.22em;
+      text-align: center;
       text-transform: uppercase;
-      color: var(--muted);
     }
-    .block strong { display: block; font-size: 1.02em; }
-    .block div { color: var(--muted); font-size: 0.94em; overflow-wrap: anywhere; }
-    .fault { overflow-wrap: anywhere; }
 
-    .totals { margin-top: 2px; }
+    .items-head { font-weight: 800; }
+    .item + .item { margin-top: 5px; }
+    .item-name { font-weight: 700; overflow-wrap: anywhere; }
+
     .total-row {
       display: flex;
       justify-content: space-between;
       gap: 8px;
-      margin-top: 2px;
+      margin-top: 1px;
     }
-    .total-row span:first-child { color: var(--muted); }
+    .total-row span:last-child { flex: none; white-space: nowrap; }
     .total-row.grand {
-      margin-top: 5px;
-      padding-top: 5px;
-      border-top: 2px solid var(--ink);
-      font-size: 1.18em;
+      margin: 4px 0;
+      font-size: 1.3em;
       font-weight: 800;
     }
-    .total-row.grand span:first-child { color: var(--ink); }
+
+    .note { overflow-wrap: anywhere; }
+    .warranty-term { font-size: 1.1em; font-weight: 800; }
+    .warranty {
+      font-size: 0.95em;
+      font-weight: 600;
+      white-space: pre-line;
+      overflow-wrap: break-word;
+    }
 
     .status {
       margin: 7px 0;
       padding: 5px 6px;
-      border: 1px solid var(--danger);
-      color: var(--danger);
-      font-size: 1.02em;
+      border: 2px solid var(--ink);
+      font-size: 1.05em;
       font-weight: 800;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       text-align: center;
       text-transform: uppercase;
     }
@@ -185,51 +177,6 @@
       font-weight: 400;
       letter-spacing: 0;
       text-transform: none;
-    }
-    .status.ok {
-      border-color: var(--ink);
-      color: var(--ink);
-    }
-
-    .warranty {
-      margin-top: 7px;
-      color: var(--muted);
-      font-size: 0.9em;
-      text-align: justify;
-    }
-    .terms {
-      margin-top: 6px;
-      font-size: 0.88em;
-      color: var(--muted);
-    }
-    .terms ol { margin: 2px 0 0; padding-left: 16px; }
-    .terms li { margin-top: 1px; }
-
-    .sign {
-      margin-top: 16px;
-      display: flex;
-      gap: 10px;
-    }
-    .sign div {
-      flex: 1;
-      border-top: 1px solid var(--ink);
-      padding-top: 2px;
-      font-size: 0.84em;
-      text-align: center;
-      color: var(--muted);
-    }
-
-    .footer { margin-top: 2px; }
-    .footer strong {
-      display: block;
-      font-size: 1.02em;
-      letter-spacing: 0.04em;
-    }
-    .footer span {
-      display: block;
-      margin-top: 2px;
-      color: var(--muted);
-      font-size: 0.88em;
     }
 
     @page {
@@ -243,10 +190,14 @@
         font-size: {% if ticket_width_mm <= 58 %}9.4px{% else %}11px{% endif %};
       }
       .screen-actions { display: none !important; }
+      /* La térmica no imprime todo el rollo: 72 de 80 mm y 48 de 58 mm. En
+         porcentaje, para que sirva aunque el controlador escale la página. */
       .ticket {
-        width: 100%;
+        width: {% if ticket_width_mm <= 58 %}82%{% else %}88%{% endif %};
+        max-width: {% if ticket_width_mm <= 58 %}47.5mm{% else %}70.4mm{% endif %};
         margin: 0;
-        padding: 2mm;
+        padding: 2mm 1mm;
+        font-size: {% if ticket_width_mm <= 58 %}8.8px{% else %}10px{% endif %};
         box-shadow: none;
       }
     }
@@ -254,7 +205,7 @@
 </head>
 <body>
   <div class="screen-actions">
-    <button type="button" class="primary" id="btn-print-receipt">Imprimir ticket de garantía</button>
+    <button type="button" class="primary" id="btn-print-receipt">Imprimir recibo</button>
     <a class="action-link" href="/garantias">Volver a garantías</a>
     <div class="width-switch" role="group" aria-label="Ancho del ticket">
       <button type="button" data-ticket-width="58" class="{{ 'is-active' if ticket_width_mm == 58 }}" aria-pressed="{{ 'true' if ticket_width_mm == 58 else 'false' }}">58 mm</button>
@@ -263,141 +214,120 @@
     <button type="button" id="btn-close-receipt">Cerrar</button>
   </div>
 
+  {#- Recibo para el cliente: no lleva costos de compra ni lo que paga el local. #}
   <article class="ticket">
     <header class="center">
-      <div class="wordmark">MONSTER<span>POS</span></div>
+      {% if ticket_logo %}<img class="logo" src="{{ ticket_logo }}" alt="{{ store.name }}">{% endif %}
       <div class="store-name">{{ store.name }}</div>
-      {% if store.address %}<div class="store-meta">{{ store.address }}</div>{% endif %}
-      {% if store.phone %}<div class="store-meta">Tel. {{ store.phone }}</div>{% endif %}
-      {% if store.email %}<div class="store-meta">{{ store.email }}</div>{% endif %}
-      <div class="store-meta">Código tienda: {{ store.code }}</div>
+      {% if legal_name %}<div class="line legal-name">{{ legal_name }}</div>{% endif %}
+      {% if tax_id %}<div class="line">NIT. {{ tax_id }}</div>{% endif %}
+      {% if store.address %}<div class="line">{{ store.address }}</div>{% endif %}
+      {% if store.phone %}<div class="line">Tel. {{ store.phone }}</div>{% endif %}
     </header>
 
-    <hr class="rule heavy">
+    <hr class="rule">
 
-    <div class="center doc">
-      <h2 class="doc-title">Ticket de recibo en garantía</h2>
-      <div class="doc-number">{{ claim.claim_number }}</div>
-    </div>
+    <div class="pair"><span>FECHA. {{ received_local.strftime('%Y-%m-%d') }}</span><span class="money">Hr. {{ received_local.strftime('%H:%M') }}</span></div>
+    <h2 class="doc-title center">RECIBO DE GARANTÍA</h2>
+    <div class="doc-number center">{{ claim.claim_number }}</div>
 
     {% if claim.status == 'anulado' %}
-    <div class="status">
-      Reclamo anulado
-      <small>{{ (claim.notes or 'Sin motivo registrado.')|replace('[Anulado] ', '') }}</small>
-    </div>
+    <div class="status">Reclamo anulado<small>{{ (claim.notes or 'Sin motivo registrado.')|replace('[Anulado] ', '') }}</small></div>
     {% elif claim.status == 'cambiado' %}
-    <div class="status ok">
-      Equipo cambiado
-      <small>Se entregó un equipo del inventario por garantía.</small>
-    </div>
+    <div class="status">Equipo cambiado<small>Se entregó otro equipo por garantía.</small></div>
     {% elif claim.status == 'entregado' %}
-    <div class="status ok">
-      Reclamo cerrado
-      <small>El equipo ya fue entregado al cliente.</small>
-    </div>
+    <div class="status">Equipo entregado<small>El cliente ya retiró su equipo.</small></div>
+    {% elif claim.status == 'lista' %}
+    <div class="status">Listo para retirar</div>
     {% endif %}
 
     <hr class="rule">
 
-    <div class="meta">
-      <div class="meta-row"><span>Recibido</span><span>{{ received_local.strftime('%d/%m/%Y %H:%M') }}</span></div>
-      <div class="meta-row"><span>Reclamo</span><span>#{{ '%06d'|format(claim.id) }}</span></div>
-      <div class="meta-row"><span>Estado</span><span>{{ claim.status|replace('_', ' ')|title }}</span></div>
-      <div class="meta-row"><span>Recibió</span><span>{{ claim.created_by_name or '—' }}</span></div>
-      <div class="meta-row"><span>Tienda</span><span>{{ store.code }}</span></div>
-    </div>
+    <div class="line">CLIENTE. <strong>{{ claim.customer_name }}</strong>{% if claim.person %} - {{ claim.person.document_type }} {{ claim.person.document_number }}{% endif %}</div>
+    {% if claim.person and claim.person.phone %}<div class="line">Tel. {{ claim.person.phone }}</div>{% endif %}
+    <div class="line">Recibió. {{ claim.created_by_name or '—' }}</div>
 
-    <hr class="rule">
-
-    <div class="section-label">Cliente</div>
-    <div class="block">
-      <strong>{{ claim.customer_name }}</strong>
-      {% if claim.person %}
-      <div>{{ claim.person.document_type }} {{ claim.person.document_number }}</div>
-      {% if claim.person.phone %}<div>Tel. {{ claim.person.phone }}</div>{% endif %}
-      {% endif %}
-    </div>
-
-    <hr class="rule">
-
-    <div class="section-label">Equipo recibido</div>
-    <div class="block">
-      <strong>{{ claim.device.title if claim.device else 'Equipo no disponible' }}</strong>
-      {% if claim.device %}
-      <div>{{ claim.device_serial_label or 'IMEI' }} {{ claim.device.imei }}</div>
-      {% if claim.device.color %}<div>Color {{ claim.device.color }}{% if claim.device.memory_gb %} · {{ claim.device.memory_gb }} GB{% endif %}</div>{% endif %}
-      {% endif %}
-    </div>
-    {% if claim.repair_type_name %}
-    <div class="meta-row" style="margin-top: 3px;"><span>Reparación requerida:</span><strong>{{ claim.repair_type_name }}</strong></div>
+    <hr class="rule double">
+    <h3 class="section-title">Equipo que deja</h3>
+    {% if claim.device %}
+    <div class="item-name">{{ claim.device.title }}</div>
+    <div class="line">{{ claim.device_serial_label or 'IMEI' }} {{ claim.device.imei }}</div>
+    {% if claim.device.color or claim.device.memory_gb %}<div class="line">{{ claim.device.color or '' }}{% if claim.device.color and claim.device.memory_gb %} · {% endif %}{% if claim.device.memory_gb %}{{ claim.device.memory_gb }} GB{% endif %}</div>{% endif %}
     {% endif %}
-    <div class="fault" style="margin-top: 2px;">Falla: {{ claim.reported_fault }}</div>
+    {% if claim.sale_receipt_number %}
+    <div class="line">Compra. {{ claim.sale_receipt_number }}</div>
+    {% endif %}
+    {% if expires_display and not claim.is_pre_system %}<div class="line">Garantía hasta. {{ expires_display }}</div>{% endif %}
 
     <hr class="rule">
+    <div class="line"><strong>Falla que reporta:</strong> {{ claim.reported_fault }}</div>
+    {% if claim.repair_type_name %}<div class="line"><strong>Trabajo:</strong> {{ claim.repair_type_name }}</div>{% endif %}
+    {% if claim.notes and claim.status != 'anulado' %}<div class="note"><strong>Estado y accesorios:</strong> {{ claim.notes }}</div>{% endif %}
 
-    <div class="section-label">Cobertura</div>
-    <div class="meta">
-      {% if claim.sale_receipt_number %}
-      <div class="meta-row"><span>Compra</span><span>{{ claim.sale_receipt_number }}</span></div>
-      {% elif claim.is_pre_system %}
-      <div class="meta-row"><span>Origen</span><span>Venta previa al sistema</span></div>
-      {% endif %}
-      <div class="meta-row"><span>Días de garantía</span><span>{{ claim.warranty_days }}</span></div>
-      <div class="meta-row"><span>Cubre hasta</span><span>{{ expires_display or '—' }}</span></div>
-    </div>
+    <hr class="rule double">
+    <h3 class="section-title">Quién responde</h3>
+    {% if claim.responsible == 'local' %}
+    <div class="answer">EL LOCAL</div>
+    <div class="line center">El arreglo no tiene costo para el cliente.</div>
+    {% elif claim.responsible == 'cliente' %}
+    <div class="answer">EL CLIENTE</div>
+    <div class="line center">El daño no lo cubre la garantía. El cliente paga el arreglo.</div>
+    {% elif claim.responsible == 'compartido' %}
+    <div class="answer">EL LOCAL Y EL CLIENTE</div>
+    <div class="line center">El daño es en parte por el uso del equipo. El cliente paga una parte del arreglo.</div>
+    {% else %}
+    <div class="answer">POR DEFINIR EN LA REVISIÓN</div>
+    <div class="line">- Si es una falla del equipo, responde el local y no tiene costo.</div>
+    <div class="line">- Si es por golpe, humedad o mal uso, el cliente paga el arreglo.</div>
+    {% endif %}
+
+    {% if claim.charge_amount and claim.charge_amount > 0 %}
+    <div class="total-row grand"><span>PAGÓ</span><span>{{ claim.charge_amount|cop }}</span></div>
+    {% if claim.charge_payment_breakdown %}
+    {% for method, amount in claim.charge_payment_breakdown.items() %}
+    <div class="total-row"><span>{{ method|payment_label }}</span><span>{{ amount|cop }}</span></div>
+    {% endfor %}
+    {% else %}
+    <div class="total-row"><span>Forma de pago</span><span>{{ claim.charge_payment_method|payment_label }}</span></div>
+    {% endif %}
+    <div class="line">Motivo. {{ claim.charge_reason }}</div>
+    {% elif claim.responsible in ('cliente', 'compartido') %}
+    <div class="total-row grand"><span>VALOR</span><span>Por definir</span></div>
+    {% endif %}
 
     {% if claim.replacement %}
-    <hr class="rule">
-    <div class="section-label">Equipo entregado en cambio</div>
-    <div class="block">
-      <strong>{{ claim.replacement.title }}</strong>
-      <div>{{ claim.replacement.imei }}</div>
-    </div>
-    <div class="totals">
-      {% if claim.credit_value is not none %}
-      <div class="total-row"><span>Valor recibido (costo)</span><span>{{ claim.credit_value|cop }}</span></div>
-      {% endif %}
-      {% if claim.exchange_value is not none %}
-      <div class="total-row"><span>Valor entregado (costo)</span><span>{{ claim.exchange_value|cop }}</span></div>
-      {% endif %}
-      <div class="total-row grand"><span>Diferencia pagada</span><span>{{ claim.difference|cop }}</span></div>
-      {% if claim.payment_method %}
-      <div class="total-row"><span>Forma de pago</span><span>{{ claim.payment_method|payment_label }}</span></div>
-      {% for method, amount in claim.payment_breakdown.items() %}
-      <div class="total-row"><span>{{ method|payment_label }}</span><span>{{ amount|cop }}</span></div>
-      {% endfor %}
-      {% endif %}
-    </div>
+    <hr class="rule double">
+    <h3 class="section-title">Equipo que recibe</h3>
+    <div class="item-name">{{ claim.replacement.title }}</div>
+    <div class="line">IMEI {{ claim.replacement.imei }}</div>
+    {% if claim.difference and claim.difference > 0 %}
+    <div class="total-row grand"><span>DIFERENCIA PAGADA</span><span>{{ claim.difference|cop }}</span></div>
+    {% if claim.payment_breakdown %}
+    {% for method, amount in claim.payment_breakdown.items() %}
+    <div class="total-row"><span>{{ method|payment_label }}</span><span>{{ amount|cop }}</span></div>
+    {% endfor %}
+    {% elif claim.payment_method %}
+    <div class="total-row"><span>Forma de pago</span><span>{{ claim.payment_method|payment_label }}</span></div>
     {% endif %}
-
-    {% if claim.notes %}
-    <hr class="rule">
-    <div class="section-label">Observaciones</div>
-    <div class="fault">{{ claim.notes }}</div>
+    {% endif %}
     {% endif %}
 
     {% if warranty_text %}
+    <hr class="rule double">
+    <h3 class="section-title">Condiciones</h3>
     <div class="warranty">{{ warranty_text }}</div>
     {% endif %}
 
-    <div class="terms">
-      Presente este ticket y un documento de identidad para retirar el equipo.
-      <ol>
-        <li>Conserve este ticket: es su única constancia del reclamo.</li>
-        <li>La garantía cubre defectos de fábrica, no daños por líquidos, golpes o mal uso.</li>
-        <li>Sin este comprobante no se entrega el equipo reparado ni se hace válido el cambio.</li>
-      </ol>
-    </div>
-
     <div class="sign">
       <div>Firma del cliente</div>
-      <div>Firma del vendedor</div>
+      <div>Firma del local</div>
     </div>
 
-    <hr class="rule heavy">
-    <footer class="center footer">
-      <strong>MONSTER · Servicio al cliente</strong>
-      <span>Guarda este ticket: es tu única constancia del reclamo {{ claim.claim_number }}.</span>
+    <hr class="rule double">
+    <footer class="center">
+      <strong>CONSERVE ESTE RECIBO</strong>
+      <div>Preséntelo con su documento para retirarlo.</div>
+      <div>MONSTER POS</div>
     </footer>
   </article>
 

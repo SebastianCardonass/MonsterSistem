@@ -202,6 +202,7 @@ def _collect(db: Session, store: Store, closing: CashClosing) -> dict:
 
     # La retoma es un equipo recibido, no dinero: _method_portion ya la excluye.
     trade_in = sum((_dec(sale.trade_in_total) for sale in completed), ZERO)
+    deposits = sum((_dec(sale.deposit_total) for sale in completed), ZERO)
     methods = {}
     for method in ("efectivo", "transferencia", "tarjeta"):
         methods[method] = sum(
@@ -223,6 +224,7 @@ def _collect(db: Session, store: Store, closing: CashClosing) -> dict:
         "items": items,
         "methods": methods,
         "trade_in": trade_in,
+        "deposits": deposits,
         "sales_total": sum((_sale_payable(sale) for sale in completed), ZERO),
         "debt_pending": sum((_dec(sale.debt_pending_total) for sale in completed), ZERO),
         "gifts": sum((_dec(sale.gift_total) for sale in completed), ZERO),
@@ -383,6 +385,8 @@ def _sale_rows(data: dict, hour) -> list:
             parts.append(text)
         if _dec(sale.trade_in_total):
             parts.append(f"Retoma recibida: {_money(sale.trade_in_total)}")
+        if _dec(sale.deposit_total):
+            parts.append(f"Abono de apartado: {_money(sale.deposit_total)}")
         cancelled = sale.status != "completada"
         receipt = _text(sale.receipt_number)
         if sale.talonario_number:
@@ -476,6 +480,8 @@ def build_closing_pdf(
     ]
     if data["trade_in"]:
         sales_lines.append(("Equipos recibidos en retoma", data["trade_in"]))
+    if data["deposits"]:
+        sales_lines.append(("Abonos de apartados", data["deposits"]))
     # Un desglose viejo incompleto no debe dar una suma que no cuadre.
     rest = data["sales_total"] - sum((value for _, value in sales_lines), ZERO)
     if rest:

@@ -320,7 +320,10 @@
       detailRow('Enviado', App.escapeHtml(App.formatDateTime(order.sent_at))),
       detailRow('Vence', App.escapeHtml(App.formatDateTime(order.due_at))),
       detailRow('Devuelto', App.escapeHtml(App.formatDateTime(order.returned_at))),
-      detailRow('Costo técnico', order.cost ? App.formatMoney(order.cost) : '—'),
+      detailRow('Costo técnico', order.cost
+        ? App.formatMoney(order.cost) +
+          (order.cost_source ? ' · ' + (order.cost_source === 'caja' ? 'de la caja del día' : 'del plante') : '')
+        : '—'),
       detailRow('Creado por', App.escapeHtml(order.created_by_name || '—')),
       '</div>',
       order.comment ? '<div><span class="muted small">Comentario de envío</span><p>' + App.escapeHtml(order.comment) + '</p></div>' : '',
@@ -374,8 +377,8 @@
   // -----------------------------------------------------------------------
   // Acciones sobre una orden
   // -----------------------------------------------------------------------
-  function promptContact(order) {
-    return App.fire({
+  function promptContact(order, submit) {
+    return App.formFire({
       icon: 'question',
       title: 'Registrar contacto',
       html: '<p class="small muted">' + App.escapeHtml(order.device ? order.device.title : 'Orden #' + order.id) + '</p>' +
@@ -396,8 +399,8 @@
         }
         return note;
       },
-    }).then(function (result) {
-      return result.isConfirmed ? result.value : null;
+    }, submit).then(function (result) {
+      return !!result.isConfirmed;
     });
   }
 
@@ -416,10 +419,10 @@
       'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
-  function promptPostpone(order) {
+  function promptPostpone(order, submit) {
     const next = new Date();
     next.setHours(next.getHours() + 24);
-    return App.fire({
+    return App.formFire({
       icon: 'question',
       title: 'Posponer entrega',
       html: [
@@ -456,14 +459,14 @@
           note: (el('order-postpone-note').value || '').trim(),
         };
       },
-    }).then(function (result) {
-      return result.isConfirmed ? result.value : null;
+    }, submit).then(function (result) {
+      return !!result.isConfirmed;
     });
   }
 
-  function promptReturn(order) {
+  function promptReturn(order, submit) {
     const external = !!order.is_external;
-    return App.fire({
+    return App.formFire({
       icon: 'question',
       title: external ? 'Entregar equipo de afuera' : 'Devolver equipo',
       html: [
@@ -489,6 +492,10 @@
         '    <label for="order-return-cost">Costo del técnico</label>',
         '    <input type="number" id="order-return-cost" min="0" step="100" value="0">',
         '  </div>',
+        '  <div class="span-2">',
+        '    <label class="switch-row"><input type="checkbox" id="order-return-cash"><span>Descontar de la caja del día</span></label>',
+        '    <p class="form-hint">Apagado, el costo se descuenta del plante.</p>',
+        '  </div>',
         '  <div class="form-group span-2">',
         '    <label for="order-return-notes">Notas (opcional)</label>',
         '    <textarea id="order-return-notes" maxlength="2000" placeholder="Trabajo realizado, repuestos, garantía…"></textarea>',
@@ -508,6 +515,7 @@
         }
         const payload = {
           cost: cost,
+          cost_source: el('order-return-cash').checked ? 'caja' : 'plante',
           notes: (el('order-return-notes').value || '').trim(),
         };
         if (external) {
@@ -522,13 +530,13 @@
         }
         return payload;
       },
-    }).then(function (result) {
-      return result.isConfirmed ? result.value : null;
+    }, submit).then(function (result) {
+      return !!result.isConfirmed;
     });
   }
 
-  function promptCancel(order) {
-    return App.fire({
+  function promptCancel(order, submit) {
+    return App.formFire({
       icon: 'warning',
       title: 'Cancelar orden',
       html: '<p class="small muted">' + App.escapeHtml(order.device ? order.device.title : 'Orden #' + order.id) + '</p>' +
@@ -549,8 +557,8 @@
         }
         return reason;
       },
-    }).then(function (result) {
-      return result.isConfirmed ? result.value : null;
+    }, submit).then(function (result) {
+      return !!result.isConfirmed;
     });
   }
 
@@ -567,31 +575,30 @@
       window.open(printUrl, '_blank', 'noopener');
       return;
     }
-    let request = null;
+    const send = function (path) {
+      return function (body) {
+        return App.api('/api/maintenance/' + order.id + path, { method: 'POST', body: body });
+      };
+    };
+    let saved = false;
+    let done = '';
     if (action === 'contact') {
-      const note = await promptContact(order);
-      if (note === null) return;
-      request = { path: '/api/maintenance/' + order.id + '/contact', body: { note: note }, done: 'Contacto registrado.' };
+      saved = await promptContact(order, function (note) { return send('/contact')({ note: note }); });
+      done = 'Contacto registrado.';
     } else if (action === 'postpone') {
-      const payload = await promptPostpone(order);
-      if (!payload) return;
-      request = { path: '/api/maintenance/' + order.id + '/postpone', body: payload, done: 'Entrega pospuesta.' };
+      saved = await promptPostpone(order, send('/postpone'));
+      done = 'Entrega pospuesta.';
     } else if (action === 'return') {
-      const payload = await promptReturn(order);
-      if (!payload) return;
-      request = { path: '/api/maintenance/' + order.id + '/return', body: payload, done: 'Equipo devuelto al stock.' };
+      saved = await promptReturn(order, send('/return'));
+      done = 'Equipo devuelto al stock.';
     } else if (action === 'cancel') {
-      const reason = await promptCancel(order);
-      if (reason === null) return;
-      request = { path: '/api/maintenance/' + order.id + '/cancel', body: { reason: reason }, done: 'Orden cancelada.' };
+      saved = await promptCancel(order, function (reason) { return send('/cancel')({ reason: reason }); });
+      done = 'Orden cancelada.';
     }
-    if (!request) return;
+    if (!saved) return;
 
-    App.loading('Actualizando orden…');
     try {
-      await App.api(request.path, { method: 'POST', body: request.body });
-      App.closeLoading();
-      App.toast(request.done, 'success');
+      App.toast(done, 'success');
       await loadAll();
       await openDetail(order.id);
     } catch (error) {
@@ -665,7 +672,7 @@
         '</option>';
     }).join('');
 
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Nuevo mantenimiento',
       html: [
         '<div class="form-grid">',
@@ -861,14 +868,14 @@
         }
         return payload;
       },
+    }, function (value) {
+      return App.api('/api/maintenance', { method: 'POST', body: value });
     });
 
     if (!result.isConfirmed || !result.value) return;
 
-    App.loading('Enviando a servicio…');
     try {
-      const order = await App.api('/api/maintenance', { method: 'POST', body: result.value });
-      App.closeLoading();
+      const order = result.saved;
       App.toast('Equipo enviado a servicio.', 'success');
       await loadAll();
 

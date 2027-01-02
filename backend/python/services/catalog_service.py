@@ -23,6 +23,7 @@ from services import code_service
 from services.store_service import resolve_store_for_actor
 from utils.audit import log_audit
 from utils.errors import ApiError
+from utils.permissions import parse_skip_expense
 from utils.serializers import serialize_category, serialize_product
 from utils.validations import (
     CATEGORY_CONTROL_TYPES,
@@ -405,6 +406,7 @@ def create_product(db: Session, actor: User, data: dict[str, Any]) -> dict:
 
     initial_stock = parse_optional_int(data.get("initial_stock", 0), "initial_stock", 0, 100000) or 0
     min_quantity = parse_optional_int(data.get("min_quantity", 0), "min_quantity", 0, 100000) or 0
+    skip_expense = parse_skip_expense(actor, data)
     stock_store_id = None
     if initial_stock or min_quantity:
         stock_store_id = resolve_store_for_actor(
@@ -414,6 +416,7 @@ def create_product(db: Session, actor: User, data: dict[str, Any]) -> dict:
             required=actor.role == "superadministrador",
             active=True,
         )
+        skip_expense = skip_expense or db.get(Store, stock_store_id).inventory_without_expense
 
     product = CatalogProduct(
         category_id=category.id,
@@ -457,10 +460,13 @@ def create_product(db: Session, actor: User, data: dict[str, Any]) -> dict:
                 StockMovement(
                     store_id=stock_store_id,
                     catalog_product_id=product.id,
-                    movement_type="entrada",
+                    movement_type="ajuste" if skip_expense else "entrada",
                     quantity=initial_stock,
                     unit_cost=cost,
-                    reason="Carga inicial de producto",
+                    reason=(
+                        "Inventario montado sin gasto" if skip_expense
+                        else "Carga inicial de producto"
+                    ),
                     reference_type="product",
                     reference_id=product.id,
                     user_id=actor.id,

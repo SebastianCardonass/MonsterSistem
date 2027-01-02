@@ -870,3 +870,32 @@ VALUES
     (NULL, 'timezone', 'America/Bogota', 'Zona horaria de visualización');
 
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- Clientes por tienda: cada persona queda en la tienda de su primer movimiento
+-- ---------------------------------------------------------------------------
+UPDATE people p SET store_id = COALESCE(
+    (SELECT u.store_id FROM (
+        SELECT person_id, store_id, created_at FROM sales
+        UNION ALL SELECT person_id, store_id, created_at FROM purchases
+        UNION ALL SELECT person_id, origin_store_id, created_at FROM loans
+    ) u WHERE u.person_id = p.id ORDER BY u.created_at, u.store_id LIMIT 1),
+    (SELECT min(id) FROM stores)
+)
+WHERE NOT p.is_supplier;
+
+-- Quien aparece también en otra tienda tiene allá su propia ficha.
+INSERT INTO people (store_id, document_type, document_number, first_name, last_name, email, phone, address, notes)
+SELECT DISTINCT u.store_id, p.document_type, p.document_number, p.first_name, p.last_name, p.email, p.phone, p.address, p.notes
+FROM (SELECT person_id, store_id FROM sales UNION SELECT person_id, store_id FROM purchases
+      UNION SELECT person_id, origin_store_id FROM loans) u
+JOIN people p ON p.id = u.person_id AND p.store_id <> u.store_id;
+
+UPDATE sales x SET person_id = n.id FROM people o, people n
+WHERE o.id = x.person_id AND n.document_number = o.document_number AND n.store_id = x.store_id AND n.id <> o.id;
+UPDATE purchases x SET person_id = n.id FROM people o, people n
+WHERE o.id = x.person_id AND n.document_number = o.document_number AND n.store_id = x.store_id AND n.id <> o.id;
+UPDATE loans x SET person_id = n.id FROM people o, people n
+WHERE o.id = x.person_id AND n.document_number = o.document_number AND n.store_id = x.origin_store_id AND n.id <> o.id;
+UPDATE device_events x SET person_id = n.id FROM people o, people n
+WHERE o.id = x.person_id AND n.document_number = o.document_number AND n.store_id = x.store_id AND n.id <> o.id;

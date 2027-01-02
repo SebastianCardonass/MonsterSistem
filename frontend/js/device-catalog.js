@@ -219,6 +219,14 @@
     return null;
   }
 
+  /* Dígito de control del IMEI, igual que lo valida el servidor. */
+  function luhnCheck(value) {
+    return String(value).split('').reverse().reduce(function (sum, digit, index) {
+      const number = Number(digit) * (index % 2 ? 2 : 1);
+      return sum + (number > 9 ? number - 9 : number);
+    }, 0) % 10 === 0;
+  }
+
   function allowsGeneratedSerial(categoryName) {
     const kind = kindOfCategory(categoryName);
     return kind === 'tablet' || kind === 'watch' || kind === 'laptop';
@@ -536,6 +544,7 @@
     OTHER: OTHER,
     kindOfCategory: kindOfCategory,
     allowsGeneratedSerial: allowsGeneratedSerial,
+    luhnCheck: luhnCheck,
     isGeneratedSerial: isGeneratedSerial,
     serialLabel: serialLabel,
     generatedPrefix: generatedPrefix,

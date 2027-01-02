@@ -12,6 +12,7 @@ Reglas del módulo:
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -26,6 +27,7 @@ from models import (
     Category,
     Device,
     DeviceEvent,
+    MaintenanceOrder,
     Person,
     RepairType,
     Sale,
@@ -35,7 +37,7 @@ from models import (
     User,
     WarrantyClaim,
 )
-from services import code_service
+from services import cash_service, code_service, purchase_service
 from services.device_identity import serial_label
 from services.settings_service import effective_warranty_days
 from services.store_service import resolve_store_for_actor
@@ -52,8 +54,18 @@ from utils.validations import (
     validate_choice,
 )
 
+logger = logging.getLogger(__name__)
+
 OPEN_STATUSES = ("recibida", "en_reparacion", "lista")
 TERMINAL_STATUSES = ("entregado", "cambiado", "anulado")
+RESPONSIBLES = ("local", "cliente", "compartido")
+COST_SOURCES = ("plante", "caja")
+COST_SOURCE_TEXT = {"plante": "el plante", "caja": "la caja del día"}
+RESPONSIBLE_TEXT = {
+    "local": "responde el local",
+    "cliente": "responde el cliente",
+    "compartido": "responden el local y el cliente",
+}
 BREAKDOWN_METHODS = ("efectivo", "transferencia", "tarjeta")
 TRANSITIONS: dict[str, set[str]] = {
     "recibida": {"en_reparacion", "lista", "entregado", "anulado"},
@@ -464,6 +476,13 @@ def lookup(db: Session, actor: User, *, code: Optional[str] = None) -> dict:
 # ---------------------------------------------------------------------------
 # Alta del reclamo
 # ---------------------------------------------------------------------------
+def _parse_responsible(data: dict[str, Any]) -> Optional[str]:
+    raw = data.get("responsible")
+    if raw in (None, ""):
+        return None
+    return validate_choice(str(raw), RESPONSIBLES, "Quién responde por el daño", "responsible")
+
+
 def create_claim(db: Session, actor: User, data: dict[str, Any]) -> dict:
     is_pre_system = parse_bool(data.get("is_pre_system"), False)
     repair_type_id = parse_optional_int(data.get("repair_type_id"), "repair_type_id")
@@ -479,6 +498,7 @@ def create_claim(db: Session, actor: User, data: dict[str, Any]) -> dict:
 
     fault = require_text(data, "reported_fault", "La falla reportada", 3, 300)
     notes = optional_text(data, "notes", "Las notas", 2000)
+    responsible = _parse_responsible(data)
 
     if is_pre_system:
         raw_store_id = parse_optional_int(data.get("store_id"), "store_id", 1)
@@ -593,7 +613,13 @@ def create_claim(db: Session, actor: User, data: dict[str, Any]) -> dict:
         item = None
 
         person_id = parse_optional_int(data.get("person_id"), "person_id", 1)
-        person = db.get(Person, person_id) if person_id else None
+        person = (
+            purchase_service.resolve_customer(
+                db, actor, int(store.id), {"person_id": person_id}
+            )
+            if person_id
+            else None
+        )
         customer_name = optional_text(data, "customer_name", "El nombre del cliente", 150)
         if not customer_name and person:
             customer_name = f"{person.first_name} {person.last_name}".strip()
@@ -655,9 +681,12 @@ def create_claim(db: Session, actor: User, data: dict[str, Any]) -> dict:
                 {"allow_expired": "Requiere administrador."},
             )
 
-        person_id = (
-            parse_optional_int(data.get("person_id"), "person_id", 1) or sale.person_id
-        )
+        person_id = parse_optional_int(data.get("person_id"), "person_id", 1)
+        if person_id and person_id != sale.person_id:
+            person_id = purchase_service.resolve_customer(
+                db, actor, int(device.store_id), {"person_id": person_id}
+            ).id
+        person_id = person_id or sale.person_id
         if person_id:
             person = db.get(Person, person_id)
             if person is None or person.deleted_at is not None:
@@ -693,6 +722,7 @@ def create_claim(db: Session, actor: User, data: dict[str, Any]) -> dict:
         warranty_days=int(days),
         warranty_expires_on=expires_on,
         notes=notes,
+        responsible=responsible,
         received_at=_now(),
         created_by=actor.id,
     )
@@ -837,6 +867,7 @@ def get_summary(db: Session, actor: User, *, store_id: Optional[int] = None) -> 
             func.sum(case((WarrantyClaim.status == "anulado", 1), else_=0)), 0
         ),
         func.coalesce(func.sum(WarrantyClaim.difference), 0),
+        func.coalesce(func.sum(WarrantyClaim.charge_amount), 0),
     ).where(WarrantyClaim.deleted_at.is_(None))
     if scope_store is not None:
         stmt = stmt.where(WarrantyClaim.store_id == scope_store)
@@ -851,6 +882,7 @@ def get_summary(db: Session, actor: User, *, store_id: Optional[int] = None) -> 
         exchanged,
         void,
         charged,
+        customer_charged,
     ) = db.execute(stmt).one()
 
     return {
@@ -864,6 +896,7 @@ def get_summary(db: Session, actor: User, *, store_id: Optional[int] = None) -> 
         "cambiado_count": int(exchanged or 0),
         "anulado_count": int(void or 0),
         "difference_charged": float(charged or 0),
+        "customer_charged": float(customer_charged or 0),
     }
 
 
@@ -1005,6 +1038,20 @@ def cancel_claim(db: Session, actor: User, claim_id: int, data: dict[str, Any]) 
             {"status": f"Estado actual: {claim.status}."},
         )
 
+    if _money(claim.charge_amount) > 0:
+        raise ApiError(
+            "Este reclamo tiene un cobro al cliente. Anula primero el cobro.",
+            409,
+            {"charge_amount": f"Cobrado: $ {_money_text(claim.charge_amount)}."},
+        )
+
+    if _money(claim.local_cost) > 0:
+        raise ApiError(
+            "Este reclamo tiene un costo pagado por el local. Anula primero ese costo.",
+            409,
+            {"local_cost": f"Costo: $ {_money_text(claim.local_cost)}."},
+        )
+
     reason = require_text(data, "reason", "El motivo de la anulación", 3, 300)
     device = _device_for_claim(db, claim)
     now = _now()
@@ -1040,6 +1087,315 @@ def cancel_claim(db: Session, actor: User, claim_id: int, data: dict[str, Any]) 
     )
     db.flush()
     return _mask_claim(actor, serialize_warranty_claim(db, claim))
+
+
+# ---------------------------------------------------------------------------
+# Cobro al cliente por daño que es en parte su responsabilidad
+# ---------------------------------------------------------------------------
+def charge_customer(db: Session, actor: User, claim_id: int, data: dict[str, Any]) -> dict:
+    claim = _get_claim(db, claim_id, lock=True)
+    _assert_claim_access(actor, claim)
+    if claim.status == "anulado":
+        raise ApiError("El reclamo está anulado; no se puede cobrar.", 409)
+    if _money(claim.charge_amount) > 0:
+        raise ApiError(
+            "Este reclamo ya tiene un cobro registrado.",
+            409,
+            {"charge_amount": f"Cobrado: $ {_money_text(claim.charge_amount)}."},
+        )
+    amount = to_money(data.get("amount"), "El valor a cobrar", minimum=0.01)
+    reason = require_text(data, "reason", "El motivo del cobro", 3, 300)
+    method = validate_choice(
+        str(data.get("payment_method") or "efectivo"),
+        PAYMENT_METHODS,
+        "El método de pago",
+        "payment_method",
+    )
+    breakdown = _payment_breakdown(data, method=method, total=amount)
+    store = db.get(Store, claim.store_id)
+    cash_service.add_movements(
+        db,
+        actor,
+        store,
+        movement_type="ingreso",
+        concept=f"Cobro en garantía {claim.claim_number} · {claim.customer_name}",
+        method=method,
+        breakdown=breakdown,
+        total=amount,
+        reference_type="warranty_charge",
+        reference_id=claim.id,
+    )
+    claim.charge_amount = amount
+    claim.charge_reason = reason
+    claim.charge_payment_method = method
+    claim.charge_payment_breakdown = breakdown
+    claim.charged_at = _now()
+    claim.charged_by = actor.id
+    if claim.responsible is None:
+        claim.responsible = "cliente"
+    elif claim.responsible == "local":
+        claim.responsible = "compartido"
+    _claim_event(
+        db,
+        device=_device_for_claim(db, claim),
+        claim=claim,
+        actor=actor,
+        description=(
+            f"Garantía {claim.claim_number}: cobro al cliente por "
+            f"$ {_money_text(amount)}. Motivo: {reason}"
+        ),
+        sale_id=claim.sale_id,
+        metadata={"charge_amount": str(amount), "payment_method": method},
+    )
+    db.flush()
+    log_audit(
+        db,
+        user=actor,
+        action="charge_warranty_customer",
+        entity_type="warranty_claim",
+        entity_id=claim.id,
+        store_id=claim.store_id,
+        details={"claim_number": claim.claim_number, "amount": str(amount), "reason": reason},
+    )
+    return _mask_claim(actor, serialize_warranty_claim(db, claim))
+
+
+def void_charge(db: Session, actor: User, claim_id: int) -> dict:
+    """Quita un cobro mal registrado y devuelve la plata por el mismo medio."""
+    claim = _get_claim(db, claim_id, lock=True)
+    _assert_claim_access(actor, claim)
+    amount = _money(claim.charge_amount)
+    if amount <= 0:
+        raise ApiError("Este reclamo no tiene un cobro registrado.", 409)
+    cash_service.add_movements(
+        db,
+        actor,
+        db.get(Store, claim.store_id),
+        movement_type="egreso",
+        concept=f"Anulación cobro en garantía {claim.claim_number}",
+        method=claim.charge_payment_method,
+        breakdown=claim.charge_payment_breakdown,
+        total=amount,
+        reference_type="warranty_charge",
+        reference_id=claim.id,
+    )
+    claim.charge_amount = Decimal("0")
+    claim.charge_reason = None
+    claim.charge_payment_method = None
+    claim.charge_payment_breakdown = {}
+    claim.charged_at = None
+    claim.charged_by = None
+    _claim_event(
+        db,
+        device=_device_for_claim(db, claim),
+        claim=claim,
+        actor=actor,
+        description=f"Garantía {claim.claim_number}: se anuló el cobro de $ {_money_text(amount)}.",
+        sale_id=claim.sale_id,
+        metadata={"charge_voided": str(amount)},
+    )
+    db.flush()
+    log_audit(
+        db,
+        user=actor,
+        action="void_warranty_charge",
+        entity_type="warranty_claim",
+        entity_id=claim.id,
+        store_id=claim.store_id,
+        details={"claim_number": claim.claim_number, "amount": str(amount)},
+    )
+    return _mask_claim(actor, serialize_warranty_claim(db, claim))
+
+
+def set_responsible(db: Session, actor: User, claim_id: int, data: dict[str, Any]) -> dict:
+    """Define quién responde y, si vienen, registra el cobro y el costo del local."""
+    claim = _get_claim(db, claim_id, lock=True)
+    _assert_claim_access(actor, claim)
+    if claim.status == "anulado":
+        raise ApiError("El reclamo está anulado.", 409)
+    responsible = _parse_responsible(data)
+    charge = data.get("charge") or None
+    local_cost = data.get("local_cost") or None
+    pays_client = responsible in ("cliente", "compartido")
+    pays_store = responsible in ("local", "compartido")
+    if not pays_client and (charge or _money(claim.charge_amount) > 0):
+        raise ApiError(
+            "Este reclamo tiene un cobro al cliente. Anula primero el cobro."
+            if not charge
+            else "Para cobrar, el cliente debe responder por el daño.",
+            409,
+        )
+    if not pays_store and (local_cost or _money(claim.local_cost) > 0):
+        raise ApiError(
+            "Este reclamo tiene un costo pagado por el local. Anula primero ese costo."
+            if not local_cost
+            else "Para registrar el costo, el local debe responder por el daño.",
+            409,
+        )
+    if responsible != claim.responsible:
+        claim.responsible = responsible
+        _claim_event(
+            db,
+            device=_device_for_claim(db, claim),
+            claim=claim,
+            actor=actor,
+            description=f"Garantía {claim.claim_number}: "
+            + RESPONSIBLE_TEXT.get(responsible, "queda por definir quién responde")
+            + ".",
+            sale_id=claim.sale_id,
+            metadata={"responsible": responsible},
+        )
+        log_audit(
+            db,
+            user=actor,
+            action="set_warranty_responsible",
+            entity_type="warranty_claim",
+            entity_id=claim.id,
+            store_id=claim.store_id,
+            details={"claim_number": claim.claim_number, "responsible": responsible},
+        )
+    db.flush()
+    if charge:
+        charge_customer(db, actor, claim_id, charge)
+    if local_cost:
+        _pay_local_cost(db, actor, claim, local_cost)
+    db.flush()
+    return _mask_claim(actor, serialize_warranty_claim(db, claim))
+
+
+def _local_cost_movement(db: Session, actor: User, claim: WarrantyClaim, kind: str, concept: str) -> None:
+    cash_service.add_movements(
+        db,
+        actor,
+        db.get(Store, claim.store_id),
+        movement_type=kind,
+        concept=f"{concept} {claim.claim_number}",
+        method="efectivo",
+        breakdown=None,
+        total=_money(claim.local_cost),
+        reference_type="warranty_cost",
+        reference_id=claim.id,
+    )
+
+
+def _pay_local_cost(db: Session, actor: User, claim: WarrantyClaim, data: dict[str, Any]) -> None:
+    if _money(claim.local_cost) > 0:
+        raise ApiError("Este reclamo ya tiene registrado el costo del local.", 409)
+    amount = to_money(data.get("amount"), "El costo del arreglo", minimum=0.01)
+    source = validate_choice(
+        str(data.get("cost_source") or "plante"),
+        COST_SOURCES,
+        "El origen del costo",
+        "cost_source",
+    )
+    order_id = db.scalar(
+        select(MaintenanceOrder.id)
+        .where(
+            MaintenanceOrder.device_id == claim.device_id,
+            MaintenanceOrder.status == "devuelto",
+            MaintenanceOrder.cost > 0,
+            MaintenanceOrder.returned_at >= claim.received_at,
+        )
+        .limit(1)
+    )
+    if order_id is not None:
+        raise ApiError(
+            f"El costo de este arreglo ya se registró en el mantenimiento #{order_id}. "
+            "No lo registres otra vez.",
+            409,
+            {"amount": "Ya registrado en Mantenimientos."},
+        )
+    claim.local_cost = amount
+    claim.local_cost_source = source
+    claim.local_cost_at = _now()
+    claim.local_cost_by = actor.id
+    if source == "caja":
+        _local_cost_movement(db, actor, claim, "egreso", "Arreglo en garantía")
+    _claim_event(
+        db,
+        device=_device_for_claim(db, claim),
+        claim=claim,
+        actor=actor,
+        description=(
+            f"Garantía {claim.claim_number}: el local pagó $ {_money_text(amount)} "
+            f"del arreglo, descontado de {COST_SOURCE_TEXT[source]}."
+        ),
+        sale_id=claim.sale_id,
+        metadata={"local_cost": str(amount), "cost_source": source},
+    )
+    db.flush()
+    log_audit(
+        db,
+        user=actor,
+        action="pay_warranty_local_cost",
+        entity_type="warranty_claim",
+        entity_id=claim.id,
+        store_id=claim.store_id,
+        details={"claim_number": claim.claim_number, "amount": str(amount), "cost_source": source},
+    )
+
+
+def void_local_cost(db: Session, actor: User, claim_id: int) -> dict:
+    """Quita un costo mal registrado y lo devuelve a la caja o al plante."""
+    claim = _get_claim(db, claim_id, lock=True)
+    _assert_claim_access(actor, claim)
+    amount = _money(claim.local_cost)
+    source = claim.local_cost_source
+    if amount <= 0:
+        raise ApiError("Este reclamo no tiene un costo registrado.", 409)
+    if source == "caja":
+        _local_cost_movement(db, actor, claim, "ingreso", "Anulación arreglo en garantía")
+    claim.local_cost = Decimal("0")
+    claim.local_cost_source = None
+    claim.local_cost_at = None
+    claim.local_cost_by = None
+    _claim_event(
+        db,
+        device=_device_for_claim(db, claim),
+        claim=claim,
+        actor=actor,
+        description=(
+            f"Garantía {claim.claim_number}: se anuló el costo de $ {_money_text(amount)} "
+            f"y volvió a {COST_SOURCE_TEXT[source]}."
+        ),
+        sale_id=claim.sale_id,
+        metadata={"local_cost_voided": str(amount), "cost_source": source},
+    )
+    db.flush()
+    log_audit(
+        db,
+        user=actor,
+        action="void_warranty_local_cost",
+        entity_type="warranty_claim",
+        entity_id=claim.id,
+        store_id=claim.store_id,
+        details={"claim_number": claim.claim_number, "amount": str(amount), "cost_source": source},
+    )
+    return _mask_claim(actor, serialize_warranty_claim(db, claim))
+
+
+def notify_charge(db: Session, claim: dict) -> None:
+    from services import telegram_service as tg
+
+    device = claim.get("device") or {}
+    try:
+        text = "\n".join(
+            [
+                f"💵 <b>Cobro en garantía</b> · {tg._e(claim.get('store_name'))}",
+                f"Reclamo <b>{tg._e(claim['claim_number'])}</b>",
+                f"Cliente: <b>{tg._e(claim['customer_name'])}</b>",
+                f"Equipo: {tg._e(device.get('brand'))} {tg._e(device.get('model'))}",
+                f"Valor: <b>{tg._money(claim['charge_amount'])}</b> · "
+                + tg._breakdown_text(
+                    claim["charge_payment_method"], claim["charge_payment_breakdown"]
+                ),
+                f"Motivo: {tg._e(claim['charge_reason'])}",
+            ]
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("No se pudo armar el aviso de cobro en garantía")
+        return
+    tg._notify(db, claim["store_id"], text)
 
 
 # ---------------------------------------------------------------------------
@@ -1360,6 +1716,9 @@ def get_ticket_payload(
         "settings": settings,
         "ticket_width_mm": width,
         "warranty_text": settings.get("warranty_text", ""),
+        "ticket_logo": settings.get("ticket_logo", ""),
+        "legal_name": settings.get("ticket_legal_name", ""),
+        "tax_id": settings.get("ticket_tax_id", ""),
         "currency": settings.get("currency", "COP"),
         "expires_display": claim.warranty_expires_on.strftime("%d/%m/%Y")
         if claim.warranty_expires_on

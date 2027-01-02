@@ -30,6 +30,7 @@ from utils.serializers import aware, serialize_store
 
 DEVICE_STATUS_LABELS = {
     "en_stock": "En stock",
+    "apartado": "Apartado",
     "en_servicio": "En servicio",
     "prestado": "Prestado",
     "vendido": "Vendido",
@@ -40,6 +41,7 @@ PAYMENT_LABELS = {
     "tarjeta": "Tarjeta",
     "mixto": "Mixto",
     "retoma": "Equipos recibidos en retoma",
+    "abono": "Abonos de apartados",
 }
 
 
@@ -157,6 +159,11 @@ def get_dashboard(
     ]
     if trade_ins:
         payment_map["retoma"] = {"count": len(trade_ins), "total": sum(trade_ins)}
+    deposits = [
+        _decimal(sale.deposit_total) for sale in month_sales if _decimal(sale.deposit_total)
+    ]
+    if deposits:
+        payment_map["abono"] = {"count": len(deposits), "total": sum(deposits)}
     payment_methods = [
         {
             "method": method,
@@ -166,7 +173,7 @@ def get_dashboard(
         }
         for method, entry in sorted(
             payment_map.items(),
-            key=lambda item: (item[0] != "retoma", item[1]["total"]),
+            key=lambda item: (item[0] not in ("retoma", "abono"), item[1]["total"]),
             reverse=True,
         )
     ]
@@ -221,7 +228,7 @@ def get_dashboard(
                 func.coalesce(func.sum(Device.sale_price), 0),
             ).where(
                 Device.deleted_at.is_(None),
-                Device.status == "en_stock",
+                Device.status.in_(("en_stock", "apartado")),
                 *( [Device.store_id == scope_store] if scope_store is not None else [] ),
             )
         ).one()

@@ -48,6 +48,8 @@ def list_people():
 
     people = purchase_service.list_people(
         db,
+        actor,
+        store_id=query_int("store_id"),
         search=query_text("search"),
         limit=max(1, min(limit, 500)),
         is_supplier=is_supplier,
@@ -73,7 +75,7 @@ def get_person(person_id: int):
     actor = get_current_user()
     _require_people_read(actor)
     db = get_db()
-    return ok(serialize_person(purchase_service.get_person(db, person_id)))
+    return ok(serialize_person(purchase_service.get_person_for_actor(db, actor, person_id)))
 
 
 @people_bp.put("/<int:person_id>")
@@ -82,7 +84,7 @@ def update_person(person_id: int):
     actor = get_current_user()
     require_any_permission(actor, "purchases", "debts", "suppliers")
     db = get_db()
-    person = purchase_service.get_person(db, person_id)
+    person = purchase_service.get_person_for_actor(db, actor, person_id)
     purchase_service.update_person(db, actor, person, get_json_object())
     db.commit()
     return ok(serialize_person(person))
@@ -94,7 +96,7 @@ def delete_person(person_id: int):
     actor = get_current_user()
     require_any_permission(actor, "purchases", "debts", "suppliers")
     db = get_db()
-    person = purchase_service.get_person(db, person_id)
+    person = purchase_service.get_person_for_actor(db, actor, person_id)
     purchase_service.delete_person(db, actor, person)
     db.commit()
     return ok({"deleted": True, "id": person_id})

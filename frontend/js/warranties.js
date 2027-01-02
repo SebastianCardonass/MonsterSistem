@@ -29,6 +29,13 @@
     anulado: 'Anulada',
   };
 
+  const RESPONSIBLES = [
+    ['', 'Por definir en la revisión'],
+    ['local', 'El local'],
+    ['cliente', 'El cliente'],
+    ['compartido', 'El local y el cliente'],
+  ];
+
   const ADVANCE = {
     recibida: { status: 'en_reparacion', label: 'A reparación' },
     en_reparacion: { status: 'lista', label: 'Marcar listo' },
@@ -70,6 +77,15 @@
     return STATUS_LABELS[status] || status || '—';
   }
 
+  function responsibleLabel(value) {
+    return RESPONSIBLES.find(function (item) { return item[0] === (value || ''); })[1];
+  }
+
+  /* El cliente responde por el daño y todavía no se le ha cobrado. */
+  function owesCharge(claim) {
+    return ['cliente', 'compartido'].indexOf(claim.responsible) !== -1 && !(Number(claim.charge_amount) > 0);
+  }
+
   function isOpen(claim) {
     return Object.prototype.hasOwnProperty.call(ADVANCE, claim.status);
   }
@@ -103,7 +119,7 @@
       'gar-summary-hint',
       (summary.claim_count || 0) + ' reclamos registrados · ' +
         (summary.anulado_count || 0) + ' anulados · ' +
-        money(summary.difference_charged) + ' cobrado en cambios'
+        money(summary.customer_charged) + ' cobrado por daños del cliente'
     );
     setText('gar-received-count', String(summary.recibida_count || 0));
     setText('gar-repair-count', String(summary.en_reparacion_count || 0));
@@ -176,7 +192,7 @@
             '</div>' +
             '<div class="debt-actions">' +
               '<button class="btn btn-ghost btn-sm" type="button" data-action="detail" data-id="' + claim.id + '">Detalle</button>' +
-              '<button class="btn btn-ghost btn-sm" type="button" data-action="ticket" data-id="' + claim.id + '">Ticket</button>' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-action="ticket" data-id="' + claim.id + '">Recibo</button>' +
               (isOpen(claim)
                 ? '<button class="btn btn-primary btn-sm" type="button" data-action="exchange" data-id="' + claim.id + '" title="Cambiar por otro equipo del inventario">Cambiar equipo</button>'
                 : '') +
@@ -226,7 +242,7 @@
   async function loadFormOptions() {
     if (local.formLoaded) return;
     const [people, options] = await Promise.all([
-      App.api('/api/people?limit=500').catch(function () { return []; }),
+      App.api(withStore('/api/people?limit=500')).catch(function () { return []; }),
       App.api(withStore('/api/warranties/options')).catch(function () { return { repair_types: [], categories: [] }; }),
     ]);
     local.people = people || [];
@@ -388,6 +404,7 @@
     el('gar-customer').value = '';
     el('gar-fault').value = '';
     el('gar-notes').value = '';
+    el('gar-responsible').value = '';
     el('gar-allow-expired').checked = false;
     const preBox = el('gar-pre-system');
     if (preBox) preBox.checked = false;
@@ -523,6 +540,7 @@
     if (personId) body.person_id = personId;
     const notes = (el('gar-notes').value || '').trim();
     if (notes) body.notes = notes;
+    body.responsible = el('gar-responsible').value || null;
     const storeId = App.currentStoreId();
     if (storeId) body.store_id = storeId;
 
@@ -545,7 +563,7 @@
           (claim.repair_type_name ? '<p class="small">Reparación: <strong>' + escapeHtml(claim.repair_type_name) + '</strong></p>' : '') +
           '<p class="small muted">El equipo volvió al inventario y quedó como <strong>pendiente de reparación</strong>.</p>',
         showCancelButton: true,
-        confirmButtonText: 'Imprimir ticket',
+        confirmButtonText: 'Imprimir recibo',
         cancelButtonText: 'Cerrar',
         reverseButtons: true,
       });
@@ -589,6 +607,15 @@
     if (claim.payment_method) {
       rows.push('<div><span>Forma de pago</span><strong>' + escapeHtml(App.paymentLabel(claim.payment_method)) + '</strong></div>');
     }
+    if (Number(claim.charge_amount) > 0) {
+      rows.push('<div><span>Cobrado al cliente</span><strong>' + money(claim.charge_amount) + ' · ' +
+        escapeHtml(App.paymentLabel(claim.charge_payment_method)) + '</strong></div>');
+    }
+    rows.push('<div><span>Responde por el daño</span><strong>' + responsibleLabel(claim.responsible) + '</strong></div>');
+    if (Number(claim.local_cost) > 0) {
+      rows.push('<div><span>Pagó el local</span><strong>' + money(claim.local_cost) + ' · ' +
+        (claim.local_cost_source === 'caja' ? 'Caja del día' : 'Plante') + '</strong></div>');
+    }
     rows.push('<div><span>Registró</span><strong>' + escapeHtml(claim.created_by_name || '—') + '</strong></div>');
 
     const statuses = nextStatuses(claim);
@@ -623,7 +650,21 @@
         (claim.notes
           ? '<div class="gar-detail-block"><span>Notas</span>' + escapeHtml(claim.notes) + '</div>'
           : '') +
+        (Number(claim.charge_amount) > 0
+          ? '<div class="gar-detail-block"><span>Motivo del cobro</span>' + escapeHtml(claim.charge_reason) + '</div>'
+          : '') +
         statusField +
+        '<div class="page-actions mt-2">' +
+          (claim.status !== 'anulado'
+            ? '<button class="btn btn-ghost btn-sm" type="button" id="gar-detail-responsible">Quién responde por el daño</button>'
+            : '') +
+          (Number(claim.charge_amount) > 0 && App.can('sales_cancel')
+            ? '<button class="btn btn-ghost btn-sm" type="button" id="gar-detail-void-charge">Anular cobro</button>'
+            : '') +
+          (Number(claim.local_cost) > 0 && App.can('sales_cancel')
+            ? '<button class="btn btn-ghost btn-sm" type="button" id="gar-detail-void-cost">Anular costo del local</button>'
+            : '') +
+        '</div>' +
         (isOpen(claim)
           ? '<div class="row-between mt-2">' +
               '<button class="btn btn-ghost btn-sm" type="button" id="gar-detail-exchange">Cambiar por equipo del inventario</button>' +
@@ -634,7 +675,8 @@
     );
   }
 
-  async function viewClaim(claim) {
+  /* `draft` trae lo que ya se había escrito si el cambio no se pudo guardar. */
+  async function viewClaim(claim, draft) {
     try {
       const detail = await App.api('/api/warranties/' + claim.id);
       const statuses = nextStatuses(detail);
@@ -649,11 +691,38 @@
         reverseButtons: true,
         focusConfirm: false,
         didOpen: function () {
+          if (draft) {
+            const select = document.getElementById('gar-detail-status');
+            const notes = document.getElementById('gar-detail-notes');
+            if (select) select.value = draft.status;
+            if (notes) notes.value = draft.notes;
+          }
           const exchange = document.getElementById('gar-detail-exchange');
           if (exchange) {
             exchange.addEventListener('click', function () {
               window.Swal.close();
               exchangeClaim(detail);
+            });
+          }
+          const responsible = document.getElementById('gar-detail-responsible');
+          if (responsible) {
+            responsible.addEventListener('click', function () {
+              window.Swal.close();
+              setResponsible(detail).catch(App.showError);
+            });
+          }
+          const voidCost = document.getElementById('gar-detail-void-cost');
+          if (voidCost) {
+            voidCost.addEventListener('click', function () {
+              window.Swal.close();
+              voidLocalCost(detail).catch(App.showError);
+            });
+          }
+          const voidButton = document.getElementById('gar-detail-void-charge');
+          if (voidButton) {
+            voidButton.addEventListener('click', function () {
+              window.Swal.close();
+              voidCharge(detail).catch(App.showError);
             });
           }
           const cancel = document.getElementById('gar-detail-cancel');
@@ -674,23 +743,182 @@
         },
       });
       if (result && result.isConfirmed && result.value && result.value.status) {
-        await applyStatus(detail, result.value.status, result.value.notes);
+        const applied = await applyStatus(detail, result.value.status, result.value.notes);
+        if (!applied) await viewClaim(claim, result.value);
       }
     } catch (error) {
       await App.showError(error);
     }
   }
 
+  function responsibleHtml(claim) {
+    const charged = Number(claim.charge_amount) > 0;
+    const paid = Number(claim.local_cost) > 0;
+    return [
+      '<div class="form-group">',
+      '  <label for="gar-resp">Responde por el daño</label>',
+      '  <select id="gar-resp">',
+      RESPONSIBLES.map(function (item) {
+        return '<option value="' + item[0] + '"' + (item[0] === (claim.responsible || '') ? ' selected' : '') + '>' +
+          item[1] + '</option>';
+      }).join(''),
+      '  </select>',
+      '</div>',
+      '<div id="gar-resp-client" hidden>',
+      '  <h3 class="mt-2">Cobro al cliente</h3>',
+      charged
+        ? '<p class="small">Ya se cobraron ' + money(claim.charge_amount) + '.</p>'
+        : [
+          '<p class="small muted">Entra a la caja de hoy. Déjalo vacío si todavía no sabes el valor.</p>',
+          '<div class="form-grid">',
+          '  <div class="form-group">',
+          '    <label for="gar-charge-amount">Valor a cobrar</label>',
+          '    <input type="number" id="gar-charge-amount" min="0" step="any" inputmode="decimal">',
+          '  </div>',
+          window.PaymentFields.html('gar-charge'),
+          '  <div class="form-group span-2">',
+          '    <label for="gar-charge-reason">Motivo</label>',
+          '    <input type="text" id="gar-charge-reason" maxlength="300" placeholder="Ej. Pantalla rota por un golpe">',
+          '  </div>',
+          '</div>',
+        ].join(''),
+      '</div>',
+      '<div id="gar-resp-local" hidden>',
+      '  <h3 class="mt-2">Costo para el local</h3>',
+      paid
+        ? '<p class="small">Ya se registraron ' + money(claim.local_cost) + '.</p>'
+        : [
+          '<div class="form-group">',
+          '  <label for="gar-cost-amount">Costo del arreglo</label>',
+          '  <input type="number" id="gar-cost-amount" min="0" step="any" inputmode="decimal">',
+          '  <p class="form-hint">Déjalo vacío si todavía no lo sabes o si lo vas a registrar en Mantenimientos.</p>',
+          '</div>',
+          '<label class="switch-row">',
+          '  <input type="checkbox" id="gar-cost-cash" role="switch">',
+          '  <span>Descontar de la caja del día</span>',
+          '</label>',
+          '<p class="form-hint">Apagado, el costo se descuenta del plante.</p>',
+        ].join(''),
+      '</div>',
+    ].join('');
+  }
+
+  async function setResponsible(claim) {
+    const canCharge = !(Number(claim.charge_amount) > 0);
+    const canPay = !(Number(claim.local_cost) > 0);
+    const result = await App.formFire({
+      title: 'Quién responde por el daño',
+      html: responsibleHtml(claim),
+      showCancelButton: true,
+      confirmButtonText: 'Guardar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      focusConfirm: false,
+      didOpen: function () {
+        function refresh() {
+          const value = el('gar-resp').value;
+          el('gar-resp-client').hidden = value !== 'cliente' && value !== 'compartido';
+          el('gar-resp-local').hidden = value !== 'local' && value !== 'compartido';
+        }
+        if (canCharge) window.PaymentFields.bind('gar-charge');
+        el('gar-resp').addEventListener('change', refresh);
+        refresh();
+      },
+      preConfirm: function () {
+        const body = { responsible: el('gar-resp').value || null };
+        let message = '';
+        if (canCharge && !el('gar-resp-client').hidden) {
+          const amount = Number(el('gar-charge-amount').value || 0);
+          const reason = el('gar-charge-reason').value.trim();
+          if (amount < 0) message = 'El valor a cobrar no puede ser negativo.';
+          if (amount > 0) {
+            const payment = window.PaymentFields.read('gar-charge', amount);
+            message = reason.length < 3 ? 'Escribe el motivo del cobro.' : payment.error || '';
+            body.charge = Object.assign({ amount: amount, reason: reason }, payment);
+          }
+        }
+        if (canPay && !el('gar-resp-local').hidden) {
+          const cost = Number(el('gar-cost-amount').value || 0);
+          if (cost < 0) message = message || 'El costo no puede ser negativo.';
+          if (cost > 0) {
+            body.local_cost = { amount: cost, cost_source: el('gar-cost-cash').checked ? 'caja' : 'plante' };
+          }
+        }
+        if (message) {
+          window.Swal.showValidationMessage(message);
+          return false;
+        }
+        return body;
+      },
+    }, function (value) {
+      return App.api('/api/warranties/' + claim.id + '/responsible', { method: 'POST', body: value });
+    });
+    if (!result.isConfirmed) return;
+    try {
+      const updated = result.saved;
+      await loadAll();
+      const lines = [];
+      if (result.value.charge) lines.push(money(updated.charge_amount) + ' entraron a la caja de hoy.');
+      if (result.value.local_cost) {
+        lines.push(money(updated.local_cost) + ' se descontaron de' +
+          (updated.local_cost_source === 'caja' ? ' la caja del día.' : 'l plante.'));
+      }
+      const print = await App.fire({
+        icon: 'success',
+        title: 'Guardado',
+        text: ['Responde: ' + responsibleLabel(updated.responsible) + '.'].concat(lines).join(' '),
+        showCancelButton: true,
+        confirmButtonText: 'Imprimir recibo',
+        cancelButtonText: 'Cerrar',
+        reverseButtons: true,
+      });
+      if (print.isConfirmed) openTicket(updated, true);
+    } catch (error) {
+      App.closeLoading();
+      await App.showError(error);
+    }
+  }
+
+  async function voidLocalCost(claim) {
+    const confirmed = await App.confirm({
+      title: '¿Anular el costo del local?',
+      text: money(claim.local_cost) + ' vuelven a' +
+        (claim.local_cost_source === 'caja' ? ' la caja de hoy.' : 'l plante.'),
+      confirmText: 'Sí, anular costo',
+    });
+    if (!confirmed) return;
+    App.loading('Anulando costo…');
+    await App.api('/api/warranties/' + claim.id + '/local-cost/void', { method: 'POST', body: {} });
+    App.closeLoading();
+    App.toast('Costo anulado.');
+    await loadAll();
+  }
+
+  async function voidCharge(claim) {
+    const confirmed = await App.confirm({
+      title: '¿Anular el cobro?',
+      text: money(claim.charge_amount) + ' salen de la caja de hoy.',
+      confirmText: 'Sí, anular cobro',
+    });
+    if (!confirmed) return;
+    App.loading('Anulando cobro…');
+    await App.api('/api/warranties/' + claim.id + '/charge/void', { method: 'POST', body: {} });
+    App.closeLoading();
+    App.toast('Cobro anulado.');
+    await loadAll();
+  }
+
   async function applyStatus(claim, status, notes) {
     if (status === 'entregado') {
       const confirmed = await App.confirm({
         title: '¿Entregar el equipo?',
-        text: 'Cierra el reclamo y devuelve el equipo al cliente. Quedará registrado como vendido.',
+        text: (owesCharge(claim) ? 'OJO: el cliente responde por el daño y todavía no se le ha cobrado. ' : '') +
+          'Cierra el reclamo y devuelve el equipo al cliente. Quedará registrado como vendido.',
         confirmText: 'Sí, entregar',
         cancelText: 'Cancelar',
         icon: 'warning',
       });
-      if (!confirmed) return;
+      if (!confirmed) return false;
     }
     App.loading('Actualizando el reclamo…');
     try {
@@ -699,11 +927,13 @@
       await App.api('/api/warranties/' + claim.id + '/status', { method: 'POST', body: body });
       App.closeLoading();
       App.toast('Reclamo actualizado.');
-      await loadAll();
     } catch (error) {
       App.closeLoading();
       await App.showError(error);
+      return false;
     }
+    await loadAll().catch(App.showError);
+    return true;
   }
 
   async function advanceClaim(claim) {
@@ -713,7 +943,7 @@
   }
 
   async function cancelClaim(claim) {
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Anular reclamo ' + claim.claim_number,
       html:
         '<p class="small muted">El equipo vuelve a estar vendido y se quita la marca de reparación pendiente.</p>' +
@@ -738,16 +968,15 @@
         }
         return reason;
       },
+    }, function (value) {
+      return App.api('/api/warranties/' + claim.id + '/cancel', {
+        method: 'POST',
+        body: { reason: value },
+      });
     });
     if (!result || !result.isConfirmed) return;
 
-    App.loading('Anulando el reclamo…');
     try {
-      await App.api('/api/warranties/' + claim.id + '/cancel', {
-        method: 'POST',
-        body: { reason: result.value },
-      });
-      App.closeLoading();
       App.toast('Reclamo anulado.');
       await loadAll();
     } catch (error) {
@@ -972,7 +1201,7 @@
       return;
     }
 
-    const result = await App.fire({
+    const result = await App.formFire({
       title: 'Cambiar por equipo del inventario',
       html: exchangeHtml(options, claim),
       width: 720,
@@ -987,16 +1216,16 @@
       preConfirm: function () {
         return readExchange(claim);
       },
+    }, function (value) {
+      return App.api('/api/warranties/' + claim.id + '/exchange', {
+        method: 'POST',
+        body: value,
+      });
     });
     if (!result || !result.isConfirmed) return;
 
-    App.loading('Registrando el cambio…');
     try {
-      const updated = await App.api('/api/warranties/' + claim.id + '/exchange', {
-        method: 'POST',
-        body: result.value,
-      });
-      App.closeLoading();
+      const updated = result.saved;
       App.toast('Cambio registrado con éxito.');
       await loadAll();
       const ask = await App.fire({
@@ -1009,7 +1238,7 @@
             ? '<p class="small muted">Diferencia cobrada en caja: <strong>' + money(updated.difference) + '</strong></p>'
             : '<p class="small muted">Cambio mano a mano cubierto al 100% por garantía ($0 cobrado).</p>'),
         showCancelButton: true,
-        confirmButtonText: 'Imprimir ticket',
+        confirmButtonText: 'Imprimir recibo',
         cancelButtonText: 'Cerrar',
         reverseButtons: true,
       });

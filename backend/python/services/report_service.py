@@ -47,6 +47,7 @@ PAYMENT_LABELS = {
     "tarjeta": "Tarjeta",
     "mixto": "Mixto",
     "retoma": "Equipos recibidos en retoma",
+    "abono": "Abonos de apartados",
 }
 PURCHASE_TYPE_LABELS = {"usado": "Usado", "mercancia": "Mercancía"}
 MAINTENANCE_STATUS_LABELS = {
@@ -65,6 +66,7 @@ LOAN_STATUS_LABELS = {
 LOAN_TYPE_LABELS = {"entre_tiendas": "Entre tiendas", "persona": "A persona"}
 DEVICE_STATUS_LABELS = {
     "en_stock": "En stock",
+    "apartado": "Apartado",
     "en_servicio": "En servicio",
     "prestado": "Prestado",
     "vendido": "Vendido",
@@ -154,8 +156,8 @@ def _sale_payable(sale: Sale) -> Decimal:
 
 
 def _sale_received(sale: Sale) -> Decimal:
-    """Dinero que entró: la retoma es un equipo recibido, no un medio de pago."""
-    return _sale_payable(sale) - _decimal(sale.trade_in_total)
+    """Dinero que entró: sin la retoma ni el abono recibido antes, al apartar."""
+    return _sale_payable(sale) - _decimal(sale.trade_in_total) - _decimal(sale.deposit_total)
 
 
 def _transfer_portion(breakdown: dict) -> Decimal:
@@ -269,6 +271,7 @@ def sales_report(
         Decimal("0.00"),
     )
     trade_in_total = sum((_decimal(sale.trade_in_total) for sale in completed), Decimal("0.00"))
+    deposit_total = sum((_decimal(sale.deposit_total) for sale in completed), Decimal("0.00"))
     cancelled_total = sum((_decimal(sale.total) for sale in cancelled), Decimal("0.00"))
 
     item_rows: list[Any] = []
@@ -310,6 +313,7 @@ def sales_report(
                 "card": Decimal("0.00"),
                 "mixed": Decimal("0.00"),
                 "trade_in_total": Decimal("0.00"),
+                "deposit_total": Decimal("0.00"),
                 "cancelled_count": 0,
                 "cancelled_total": Decimal("0.00"),
             },
@@ -328,6 +332,7 @@ def sales_report(
         row["card"] += _method_portion(sale, "tarjeta")
         row["mixed"] += _sale_received(sale) if sale.payment_method == "mixto" else Decimal("0.00")
         row["trade_in_total"] += _decimal(sale.trade_in_total)
+        row["deposit_total"] += _decimal(sale.deposit_total)
     for sale in cancelled:
         row = bucket(_sale_date(sale, timezone_name))
         row["cancelled_count"] += 1
@@ -347,6 +352,12 @@ def sales_report(
             "count": sum(1 for sale in completed if _decimal(sale.trade_in_total)),
             "total": trade_in_total,
         }
+    if deposit_total:
+        by_payment["abono"] = {
+            "method": "abono",
+            "count": sum(1 for sale in completed if _decimal(sale.deposit_total)),
+            "total": deposit_total,
+        }
     breakdown = [
         {
             "label": PAYMENT_LABELS.get(method, method),
@@ -355,7 +366,7 @@ def sales_report(
             "count": entry["count"],
         }
         for method, entry in sorted(
-            by_payment.items(), key=lambda pair: (pair[0] == "retoma", pair[0])
+            by_payment.items(), key=lambda pair: (pair[0] in ("retoma", "abono"), pair[0])
         )
     ]
 
@@ -374,7 +385,7 @@ def sales_report(
                 "total": _money(entry["total"]),
             }
             for method, entry in sorted(
-                by_payment.items(), key=lambda pair: (pair[0] == "retoma", pair[0])
+                by_payment.items(), key=lambda pair: (pair[0] in ("retoma", "abono"), pair[0])
             )
         ]
     elif group_by == "user":
@@ -495,6 +506,7 @@ def sales_report(
             {"key": "card", "label": "Tarjeta", "format": "money"},
             {"key": "mixed", "label": "Mixto", "format": "money"},
             {"key": "trade_in_total", "label": "Retomas", "format": "money"},
+            {"key": "deposit_total", "label": "Abonos de apartados", "format": "money"},
             {"key": "cancelled_count", "label": "Anuladas", "format": "number"},
             {"key": "cancelled_total", "label": "Valor anulado", "format": "money"},
         ]
@@ -512,6 +524,7 @@ def sales_report(
                 "card": _money(entry["card"]),
                 "mixed": _money(entry["mixed"]),
                 "trade_in_total": _money(entry["trade_in_total"]),
+                "deposit_total": _money(entry["deposit_total"]),
                 "cancelled_count": entry["cancelled_count"],
                 "cancelled_total": _money(entry["cancelled_total"]),
             }
@@ -532,6 +545,7 @@ def sales_report(
         {"key": "card", "label": "Tarjeta", "value": _money(card), "format": "money"},
         {"key": "mixed", "label": "Pago mixto", "value": _money(mixed), "format": "money"},
         {"key": "trade_in_total", "label": "Equipos recibidos en retoma", "value": _money(trade_in_total), "format": "money"},
+        {"key": "deposit_total", "label": "Abonos de apartados", "value": _money(deposit_total), "format": "money"},
         {"key": "cost", "label": "Costo estimado", "value": _money(cost), "format": "money"},
         {"key": "profit", "label": "Utilidad estimada", "value": _money(profit), "format": "money"},
         {"key": "cancelled_count", "label": "Ventas anuladas", "value": len(cancelled), "format": "number"},
@@ -599,6 +613,8 @@ def inventory_report(
         )
         if status == "en_stock":
             entry["devices_in_stock"] += count
+        # El apartado sigue siendo inventario hasta que se entrega.
+        if status in ("en_stock", "apartado"):
             devices_cost += _decimal(cost)
             devices_value += _decimal(value)
             entry["inventory_cost"] += _decimal(cost)
@@ -673,6 +689,7 @@ def inventory_report(
     summary = [
         {"key": "devices_total", "label": "Equipos registrados", "value": sum(by_status.values()), "format": "number"},
         {"key": "devices_in_stock", "label": "Equipos en stock", "value": by_status.get("en_stock", 0), "format": "number"},
+        {"key": "devices_layaway", "label": "Apartados", "value": by_status.get("apartado", 0), "format": "number"},
         {"key": "devices_in_service", "label": "En servicio", "value": by_status.get("en_servicio", 0), "format": "number"},
         {"key": "devices_loaned", "label": "Prestados", "value": by_status.get("prestado", 0), "format": "number"},
         {"key": "devices_sold", "label": "Vendidos", "value": by_status.get("vendido", 0), "format": "number"},
